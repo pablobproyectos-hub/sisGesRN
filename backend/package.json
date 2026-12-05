@@ -1,0 +1,42 @@
+{
+  "name": "sisges-backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "API de gestión de comercios (productos, stock, ventas)",
+  "main": "src/server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "nodemon src/server.js",
+    "migrar": "node src/db/cli.js up",
+    "migracion:estado": "node src/db/cli.js estado",
+    "demo": "node src/scripts/cargarDemo.js",
+    "crear-comercio": "node src/scripts/crearComercio.js",
+    "test": "cross-env NODE_ENV=test jest --runInBand",
+    "build:frontend": "cd ../frontend && npm run build"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "compression": "^1.8.2",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.5",
+    "helmet": "^8.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "multer": "^2.5.0",
+    "pg": "^8.23.1",
+    "pg-hstore": "^2.3.4",
+    "sequelize": "^6.37.8",
+    "umzug": "^3.8.3"
+  },
+  "devDependencies": {
+    "cross-env": "^10.1.0",
+    "jest": "^30.5.2",
+    "nodemon": "^3.1.14",
+    "supertest": "^7.3.2"
+  }
+}
