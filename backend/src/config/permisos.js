@@ -19,9 +19,10 @@ const PERMISOS = [
   { clave: 'vender', nombre: 'Registrar ventas, cambios y devoluciones' },
   { clave: 'anular_ventas', nombre: 'Anular ventas' },
   { clave: 'manejar_caja', nombre: 'Abrir y cerrar caja, registrar entradas y salidas de dinero' },
+  { clave: 'cuentas_corrientes', nombre: 'Ver cuentas corrientes de clientes, cobrar deudas y hacer ajustes' },
   { clave: 'registrar_compras', nombre: 'Registrar compras a proveedores' },
   { clave: 'ver_estadisticas', nombre: 'Ver estadísticas y cierres' },
-  { clave: 'configurar_comercio', nombre: 'Datos del comercio y formas de pago' },
+  { clave: 'configurar_comercio', nombre: 'Datos del comercio, formas de pago y cuentas' },
   { clave: 'configurar_catalogo', nombre: 'Configurar tipos, características, talles y colores' },
 ];
 

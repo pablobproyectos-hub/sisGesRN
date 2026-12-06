@@ -20,7 +20,10 @@ async function crearComercio({ nombre, slug, rubro, atributo1Nombre = null, atri
       { transaction }
     );
     await MedioPago.bulkCreate(
-      MEDIOS_INICIALES.map(([nombreMedio, esEfectivo], orden) => ({ comercioId: comercio.id, nombre: nombreMedio, esEfectivo, orden })),
+      [
+        ...MEDIOS_INICIALES.map(([nombreMedio, esEfectivo], orden) => ({ comercioId: comercio.id, nombre: nombreMedio, esEfectivo, orden, pideCuenta: nombreMedio === 'Transferencia' })),
+        { comercioId: comercio.id, nombre: 'Cuenta corriente', esEfectivo: false, esCuentaCorriente: true, orden: MEDIOS_INICIALES.length },
+      ],
       { transaction }
     );
     return { comercio, rol, usuario };

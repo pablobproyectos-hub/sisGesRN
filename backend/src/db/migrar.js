@@ -5,6 +5,7 @@ const { sequelize } = require('../config/database');
 const migraciones = [
   { name: '0001-esquema-inicial', ...require('./migraciones/0001-esquema-inicial') },
   { name: '0002-pagos-caja-compras-cierres', ...require('./migraciones/0002-pagos-caja-compras-cierres') },
+  { name: '0003-clientes-cuentas-caja-automatica', ...require('./migraciones/0003-clientes-cuentas-caja-automatica') },
 ];
 
 const umzug = new Umzug({

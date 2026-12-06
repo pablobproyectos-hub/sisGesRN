@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { fechaHora, plata } from '../lib/formato';
 import { useCarrito } from '../lib/carrito';
@@ -7,6 +6,7 @@ import { useSesion } from '../lib/sesion';
 import { Barra } from '../components/Layout';
 import { Aviso, Chip, Hoja, Paso, useTostada } from '../components/Comunes';
 import GrillaStock from '../components/GrillaStock';
+import ElegirCliente from '../components/ElegirCliente';
 import Escaner, { codigoDesdeQr } from '../components/Escaner';
 import { IconoBasura, IconoBuscar, IconoQr } from '../components/Iconos';
 
@@ -43,7 +43,6 @@ function porDia(ventas) {
 }
 
 export default function Vender() {
-  const { slug } = useParams();
   const { sesion, puede } = useSesion();
   const carrito = useCarrito();
   const [texto, setTexto] = useState('');
@@ -57,13 +56,11 @@ export default function Vender() {
   const [error, setError] = useState(null);
   const [ultimas, setUltimas] = useState([]);
   const [verVenta, setVerVenta] = useState(null);
-  const [caja, setCaja] = useState(null);
   const [tostada, avisar] = useTostada();
 
   const cargarUltimas = () => api('/ventas', { query: { limite: 15 } }).then(setUltimas).catch(() => {});
   useEffect(() => {
     cargarUltimas();
-    api('/caja').then(setCaja).catch(() => {});
   }, []);
 
   const agregar = (r) => {
@@ -110,11 +107,6 @@ export default function Vender() {
     <>
       <Barra titulo="Vender" />
       <main className={`contenido${vacio ? '' : ' con-barra-total'}`} style={{ paddingTop: 14 }}>
-        {caja && !caja.abierta && puede('manejar_caja') && (
-          <div className="aviso aviso--info" style={{ marginTop: 0, marginBottom: 12 }}>
-            La caja está cerrada. Podés vender igual, pero conviene <Link to={`/c/${slug}/caja`}>abrirla</Link> para controlar el efectivo al final del día.
-          </div>
-        )}
         <form
           className="buscador"
           onSubmit={(e) => {
@@ -149,7 +141,8 @@ export default function Vender() {
             </strong>
             <div style={{ fontSize: '0.9rem', marginTop: 2 }}>
               {[
-                ...hecha.pagos.map((p) => `${p.medio} ${plata(Math.abs(p.monto))}`),
+                hecha.cliente && `Cliente: ${hecha.cliente.nombre}`,
+                ...hecha.pagos.map((p) => `${p.medio}${p.cuenta ? ` (${p.cuenta})` : ''} ${plata(Math.abs(p.monto))}`),
                 hecha.vuelto > 0 && `Vuelto ${plata(hecha.vuelto)}`,
                 'El stock ya se actualizó.',
               ]
@@ -206,6 +199,7 @@ export default function Vender() {
                           <div className="muy-tenue una-linea">
                             {new Date(v.fecha).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}
                             {v.pagos.length > 0 && ` · ${v.pagos.map((p) => p.medio).join(' + ')}`}
+                            {v.cliente && ` · ${v.cliente.nombre}`}
                             {v.usuario && sesion.usuario.nombre !== v.usuario ? ` · ${v.usuario}` : ''}
                           </div>
                         </div>
@@ -417,6 +411,9 @@ function Cobrar({ carrito, sesion, onCerrar, onListo }) {
   const [medioUnico, setMedioUnico] = useState(null);
   const [montos, setMontos] = useState({}); // medioId -> monto (al dividir)
   const [pagaCon, setPagaCon] = useState('');
+  const [cuentas, setCuentas] = useState([]);
+  const [cuentaPorMedio, setCuentaPorMedio] = useState({}); // medioId -> cuentaId
+  const [cliente, setCliente] = useState(null);
   const [nota, setNota] = useState('');
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState(null);
@@ -428,6 +425,9 @@ function Cobrar({ carrito, sesion, onCerrar, onListo }) {
         setMedioUnico((m.find((x) => x.esEfectivo) || m[0])?.id ?? null);
       })
       .catch((e) => setError(e.message));
+    api('/cuentas-destino')
+      .then(setCuentas)
+      .catch(() => {});
   }, []);
 
   const tope = sesion.usuario.esAdmin ? null : sesion.usuario.topeDescuento;
@@ -449,6 +449,13 @@ function Cobrar({ carrito, sesion, onCerrar, onListo }) {
     : total === 0
       ? []
       : [{ medioPagoId: medioUnico, monto: total }];
+  const medioPorId = new Map((medios || []).map((m) => [m.id, m]));
+  // A qué cuenta llegó cada transferencia (solo al cobrar y si hay cuentas cargadas).
+  const piden = pagos.filter((p) => p.monto > 0 && medioPorId.get(p.medioPagoId)?.pideCuenta && cuentas.length > 0);
+  const faltaCuenta = piden.some((p) => !cuentaPorMedio[p.medioPagoId]);
+  const aCuentaCorriente = pagos.some((p) => medioPorId.get(p.medioPagoId)?.esCuentaCorriente);
+  const faltaCliente = aCuentaCorriente && !cliente;
+  for (const p of pagos) if (cuentaPorMedio[p.medioPagoId] && medioPorId.get(p.medioPagoId)?.pideCuenta) p.cuentaDestinoId = cuentaPorMedio[p.medioPagoId];
   const sumaPagos = pagos.reduce((s, p) => s + p.monto, 0);
   const falta = Math.round((total - sumaPagos) * 100) / 100;
   const efectivoACobrar = pagos.filter((p) => p.medioPagoId === efectivoId).reduce((s, p) => s + p.monto, 0);
@@ -464,10 +471,15 @@ function Cobrar({ carrito, sesion, onCerrar, onListo }) {
           items: carrito.items.map((i) => ({ varianteId: i.varianteId, cantidad: i.devolucion ? -i.cantidad : i.cantidad, ventaItemId: i.ventaItemId || undefined })),
           descuento: descuento > 0 ? { tipo: descTipo, valor: Number(descValor) } : undefined,
           pagos,
+          clienteId: cliente ? cliente.id : undefined,
           nota: nota || undefined,
         },
       });
-      onListo({ ...venta, vuelto });
+      onListo({
+        ...venta,
+        vuelto,
+        pagos: venta.pagos.map((p) => ({ ...p, cuenta: cuentas.find((c) => c.id === p.cuentaDestinoId)?.nombre })),
+      });
     } catch (e) {
       setError(e.message);
     } finally {
@@ -594,6 +606,26 @@ function Cobrar({ carrito, sesion, onCerrar, onListo }) {
               </div>
             </div>
           )}
+          {piden.map((p) => (
+            <div key={p.medioPagoId} style={{ marginTop: 12 }}>
+              <div className="etiqueta-campo">
+                ¿A qué cuenta llegó {piden.length > 1 || dividir ? `lo de ${medioPorId.get(p.medioPagoId).nombre}` : 'la plata'}?
+              </div>
+              <div className="chips">
+                {cuentas.map((c) => (
+                  <Chip key={c.id} activo={cuentaPorMedio[p.medioPagoId] === c.id} onClick={() => setCuentaPorMedio({ ...cuentaPorMedio, [p.medioPagoId]: c.id })}>
+                    {c.nombre}
+                  </Chip>
+                ))}
+              </div>
+            </div>
+          ))}
+          {aCuentaCorriente && (
+            <div style={{ marginTop: 12 }}>
+              <div className="etiqueta-campo">{devolver ? '¿A qué cliente se le descuenta de la cuenta?' : '¿A qué cliente se le anota?'}</div>
+              <ElegirCliente cliente={cliente} onElegir={setCliente} />
+            </div>
+          )}
           {!devolver && efectivoACobrar > 0 && (
             <label className="campo" style={{ marginTop: 12, marginBottom: 0 }}>
               <span>Paga en efectivo con… (para calcular el vuelto)</span>
@@ -615,9 +647,13 @@ function Cobrar({ carrito, sesion, onCerrar, onListo }) {
       </label>
 
       <Aviso>{error}</Aviso>
-      <button type="button" className="btn btn--acento btn--ancho btn--grande" onClick={confirmar} disabled={guardando || !medios || pasaTope || falta !== 0}>
+      <button type="button" className="btn btn--acento btn--ancho btn--grande" onClick={confirmar} disabled={guardando || !medios || pasaTope || falta !== 0 || faltaCuenta || faltaCliente}>
         {guardando
           ? 'Registrando…'
+          : faltaCuenta
+            ? 'Elegí a qué cuenta llegó'
+            : faltaCliente
+              ? 'Elegí el cliente'
           : devolver
             ? `Registrar devolución de ${plata(-total)}`
             : carrito.devuelto > 0
@@ -737,9 +773,18 @@ function DetalleVenta({ id, puede, onCerrar, onCambio, onAnulada }) {
             <dd className="num">
               <strong>{plata(venta.total)}</strong>
             </dd>
+            {venta.cliente && (
+              <>
+                <dt className="muy-tenue">Cliente</dt>
+                <dd className="muy-tenue">{venta.cliente.nombre}</dd>
+              </>
+            )}
             {venta.pagos.map((p, n) => (
               <span key={n} style={{ display: 'contents' }}>
-                <dt className="muy-tenue">{p.medio}</dt>
+                <dt className="muy-tenue">
+                  {p.medio}
+                  {p.cuenta && ` · ${p.cuenta}`}
+                </dt>
                 <dd className="num muy-tenue">{plata(p.monto)}</dd>
               </span>
             ))}

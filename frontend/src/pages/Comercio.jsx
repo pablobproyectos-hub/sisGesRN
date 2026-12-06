@@ -5,13 +5,16 @@ import { useSesion } from '../lib/sesion';
 import { Barra } from '../components/Layout';
 import { Aviso, useTostada } from '../components/Comunes';
 
-/** Datos del local (los ve el cliente en la tienda online) y formas de pago. */
+/** Datos del local (los ve el cliente en la tienda online), formas de pago y cuentas de transferencias. */
 export default function Comercio() {
   const { slug } = useParams();
   const { sesion } = useSesion();
   const [datos, setDatos] = useState(null);
   const [medios, setMedios] = useState([]);
   const [nuevoMedio, setNuevoMedio] = useState('');
+  const [cuentas, setCuentas] = useState([]);
+  const [nuevaCuenta, setNuevaCuenta] = useState({ nombre: '', detalle: '' });
+  const [editandoCuenta, setEditandoCuenta] = useState(null);
   const [error, setError] = useState(null);
   const [guardando, setGuardando] = useState(false);
   const [tostada, avisar] = useTostada();
@@ -19,10 +22,24 @@ export default function Comercio() {
   const urlTienda = `${window.location.origin}/t/${slug}`;
 
   const cargarMedios = () => api('/medios-pago', { query: { todos: 1 } }).then(setMedios);
+  const cargarCuentas = () => api('/cuentas-destino', { query: { todas: 1 } }).then(setCuentas);
   useEffect(() => {
     api('/comercio').then(setDatos).catch((e) => setError(e.message));
     cargarMedios();
+    cargarCuentas();
   }, []);
+
+  const guardarCuenta = async (id, datosCuenta) => {
+    setError(null);
+    try {
+      await api(id ? `/cuentas-destino/${id}` : '/cuentas-destino', { metodo: id ? 'PUT' : 'POST', datos: datosCuenta });
+      await cargarCuentas();
+      return true;
+    } catch (err) {
+      setError(err.message);
+      return false;
+    }
+  };
 
   const guardar = async (e) => {
     e.preventDefault();
@@ -119,10 +136,17 @@ export default function Comercio() {
           </p>
           <ul className="lista">
             {medios.map((m) => (
-              <li key={m.id}>
+              <li key={m.id} style={{ flexWrap: 'wrap' }}>
                 <div style={{ flex: 1, opacity: m.activo ? 1 : 0.5 }}>
                   {m.nombre}
                   {m.esEfectivo && <span className="badge" style={{ marginLeft: 8 }}>Efectivo</span>}
+                  {m.esCuentaCorriente && <span className="badge" style={{ marginLeft: 8 }}>Fiado</span>}
+                  {!m.esEfectivo && !m.esCuentaCorriente && (
+                    <label className="muy-tenue" style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4, fontSize: '0.85rem' }}>
+                      <input type="checkbox" checked={m.pideCuenta} onChange={(e) => cambiarMedio(m, { pideCuenta: e.target.checked })} />
+                      Preguntar a qué cuenta llegó
+                    </label>
+                  )}
                 </div>
                 <label className="interruptor" style={{ padding: 0 }}>
                   <span className="muy-tenue">{m.activo ? 'Se usa' : 'Apagada'}</span>
@@ -148,6 +172,69 @@ export default function Comercio() {
             <button type="submit" className="btn" disabled={!nuevoMedio.trim()}>
               Agregar
             </button>
+          </form>
+        </section>
+
+        <section className="seccion tarjeta">
+          <h2>Cuentas para transferencias</h2>
+          <p className="muy-tenue" style={{ margin: '4px 0 8px' }}>
+            Las cuentas donde les pueden transferir (Mercado Pago, bancos, cuenta DNI…). Al cobrar con transferencia se elige a cuál llegó, y en la caja ves cuánto entró en cada una. Las que dejen de usar, apagalas.
+          </p>
+          {cuentas.length === 0 && <p className="tenue">Todavía no cargaste ninguna.</p>}
+          <ul className="lista">
+            {cuentas.map((c) =>
+              editandoCuenta?.id === c.id ? (
+                <li key={c.id}>
+                  <form
+                    style={{ display: 'grid', gap: 8, flex: 1 }}
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      if (await guardarCuenta(c.id, { nombre: editandoCuenta.nombre, detalle: editandoCuenta.detalle })) setEditandoCuenta(null);
+                    }}
+                  >
+                    <input className="input" aria-label="Nombre de la cuenta" maxLength={60} value={editandoCuenta.nombre} onChange={(e) => setEditandoCuenta({ ...editandoCuenta, nombre: e.target.value })} autoFocus />
+                    <input className="input" aria-label="Alias o CBU" placeholder="Alias o CBU (opcional)" maxLength={120} value={editandoCuenta.detalle || ''} onChange={(e) => setEditandoCuenta({ ...editandoCuenta, detalle: e.target.value })} />
+                    <div className="botonera">
+                      <button type="button" className="btn" onClick={() => setEditandoCuenta(null)}>
+                        Cancelar
+                      </button>
+                      <button type="submit" className="btn btn--primario" disabled={!editandoCuenta.nombre.trim()}>
+                        Guardar
+                      </button>
+                    </div>
+                  </form>
+                </li>
+              ) : (
+                <li key={c.id}>
+                  <button type="button" className="fila-boton" style={{ flex: 1, textAlign: 'left', opacity: c.activo ? 1 : 0.5 }} onClick={() => setEditandoCuenta({ ...c })}>
+                    <div>{c.nombre}</div>
+                    {c.detalle && <div className="muy-tenue">{c.detalle}</div>}
+                  </button>
+                  <label className="interruptor" style={{ padding: 0 }}>
+                    <span className="muy-tenue">{c.activo ? 'Se usa' : 'Apagada'}</span>
+                    <input type="checkbox" checked={c.activo} onChange={(e) => guardarCuenta(c.id, { activo: e.target.checked })} aria-label={`Usar ${c.nombre}`} />
+                  </label>
+                </li>
+              )
+            )}
+          </ul>
+          <form
+            style={{ display: 'grid', gap: 8, marginTop: 10 }}
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (await guardarCuenta(null, nuevaCuenta)) {
+                setNuevaCuenta({ nombre: '', detalle: '' });
+                avisar('Cuenta agregada');
+              }
+            }}
+          >
+            <input className="input" placeholder="Nueva cuenta (ej. Mercado Pago Laura)" aria-label="Nombre de la nueva cuenta" maxLength={60} value={nuevaCuenta.nombre} onChange={(e) => setNuevaCuenta({ ...nuevaCuenta, nombre: e.target.value })} />
+            <div style={{ display: 'flex', gap: 8 }}>
+              <input className="input" placeholder="Alias o CBU (opcional)" aria-label="Alias o CBU de la nueva cuenta" maxLength={120} value={nuevaCuenta.detalle} onChange={(e) => setNuevaCuenta({ ...nuevaCuenta, detalle: e.target.value })} />
+              <button type="submit" className="btn" disabled={!nuevaCuenta.nombre.trim()}>
+                Agregar
+              </button>
+            </div>
           </form>
         </section>
       </main>

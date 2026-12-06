@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useSesion } from '../lib/sesion';
 import { Barra } from '../components/Layout';
-import { IconoAjustes, IconoCaja, IconoCarrito, IconoEstrella, IconoHistorial, IconoSalir, IconoUbicacion } from '../components/Iconos';
+import { IconoAjustes, IconoCaja, IconoCarrito, IconoClientes, IconoEstrella, IconoHistorial, IconoSalir, IconoUbicacion } from '../components/Iconos';
 
 function Opcion({ a, href, icono, texto, ayuda, extra }) {
   const contenido = (
@@ -45,9 +45,10 @@ export default function Mas() {
           a: `${base}/caja`,
           icono: <IconoCarrito />,
           texto: 'Caja del día',
-          ayuda: 'Abrir, anotar gastos y cerrar contando el efectivo',
-          extra: caja && <span className={`badge ${caja.abierta ? 'badge--ok' : 'badge--alerta'}`}>{caja.abierta ? 'Abierta' : 'Cerrada'}</span>,
+          ayuda: 'Se abre sola. Anotar gastos y cerrar el día',
+          extra: caja && <span className={`badge ${caja.abierta ? 'badge--ok' : ''}`}>{caja.abierta ? 'Abierta' : 'Sin movimientos'}</span>,
         },
+        puede('cuentas_corrientes') && { a: `${base}/clientes`, icono: <IconoClientes />, texto: 'Clientes y cuentas corrientes', ayuda: 'Quién debe, cuánto y desde cuándo' },
         puede('registrar_compras') && { a: `${base}/compras`, icono: <IconoCaja />, texto: 'Compras a proveedores', ayuda: 'Mercadería que entra, con su costo' },
         puede('ver_estadisticas') && { a: `${base}/estadisticas`, icono: <IconoHistorial />, texto: 'Estadísticas y cierres', ayuda: 'Qué se vende, cuánto se gana, qué reponer' },
       ],
@@ -55,7 +56,7 @@ export default function Mas() {
     {
       titulo: 'Tu local',
       opciones: [
-        puede('configurar_comercio') && { a: `${base}/comercio`, icono: <IconoUbicacion />, texto: 'Datos del local y formas de pago', ayuda: 'WhatsApp, Instagram, tienda online' },
+        puede('configurar_comercio') && { a: `${base}/comercio`, icono: <IconoUbicacion />, texto: 'Datos del local y formas de pago', ayuda: 'Cuentas para transferencias, WhatsApp, tienda online' },
         puede('configurar_catalogo') && { a: `${base}/config`, icono: <IconoAjustes />, texto: 'Tipos, características, talles y colores', ayuda: 'Cómo se ordenan tus productos' },
         sesion.funcionalidades.tienda_online && { href: `/t/${slug}`, icono: <IconoEstrella />, texto: 'Ver la tienda online', ayuda: 'Lo que ven tus clientes' },
       ],

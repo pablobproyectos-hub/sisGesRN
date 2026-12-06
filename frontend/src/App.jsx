@@ -14,6 +14,7 @@ import Mas from './pages/Mas';
 import Config from './pages/Config';
 import Caja from './pages/Caja';
 import Compras from './pages/Compras';
+import Clientes, { FichaCliente } from './pages/Clientes';
 import Comercio from './pages/Comercio';
 import Admin from './pages/Admin';
 import { ProductoTienda, Tienda } from './pages/Tienda';
@@ -89,6 +90,8 @@ export default function App() {
         <Route path="config" element={<Config />} />
         <Route path="caja" element={<Caja />} />
         <Route path="compras" element={<Compras />} />
+        <Route path="clientes" element={<Clientes />} />
+        <Route path="clientes/:id" element={<FichaCliente />} />
         <Route path="estadisticas" element={<Suspense fallback={<div className="cargando">Cargando…</div>}><Estadisticas /></Suspense>} />
         <Route path="comercio" element={<Comercio />} />
       </Route>
