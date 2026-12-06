@@ -5,9 +5,10 @@ pensado para usarse desde el celular. Es **multi-comercio** (cada negocio ve
 solo sus datos) y **multi-rubro** (nada está atado a "ropa": talle y color son
 los nombres que este comercio le da a sus dos atributos de variante).
 
-La **venta online** es un módulo aparte que se activa por comercio
-(`tienda_online` en `backend/src/config/funcionalidades.js`). Todavía no está
-construida: la administración funciona completa sin ella.
+La **tienda online** es un módulo aparte que se activa por comercio
+(`tienda_online` en `backend/src/config/funcionalidades.js`). Hoy es un catálogo
+público con consulta por WhatsApp; la compra online todavía no está. La
+administración funciona completa sin ella.
 
 ```
 backend/    API REST (Node + Express + Sequelize + PostgreSQL, migraciones con Umzug)
@@ -19,16 +20,25 @@ frontend/   App web instalable (React + Vite), pensada primero para celular
 - Cargar un producto con foto, tipo, precio y cantidades en grilla talle × color;
   características, ubicación y costo opcionales (se pueden completar después).
 - Código por variante (`0147-MN`), búsqueda tolerante (`147mn`, `147 MN`…).
-- Hoja A4 de etiquetas con QR (con o sin precio) para imprimir en impresora común.
+- Etiquetas A4 con QR en 3 tamaños, contenido a elegir, empezar en una etiqueta
+  ya usada de la hoja, y carga rápida (últimos cargados / todo lo que tiene stock).
+  El QR abre la ficha (con sesión) o el producto en la tienda (sin sesión).
 - Búsqueda con filtros combinables y cantidad de resultados por opción.
-- Ficha con stock por talle × color, ajuste de stock, historial de movimientos,
-  duplicar modelo, cargar mercadería.
-- Vender: por código, QR o desde la ficha; descuenta stock.
+- Ficha con stock por talle × color, ajuste de stock, historial de movimientos y
+  de precios, duplicar modelo, cargar mercadería.
+- Cambio de precios en masa (porcentaje, monto o precio fijo, con redondeo y vista previa).
+- Vender: por código, QR, nombre o desde la ficha. Descuento con tope por rol,
+  pago dividido en varios medios, vuelto, cambios y devoluciones, anular venta.
+- Caja: apertura, ingresos y egresos, cierre con diferencia contra lo esperado.
+- Compras a proveedores: suman stock con su costo, deuda y pagos.
+- Estadísticas (ventas, ganancia, medios de pago, horarios, más vendidos,
+  stock para reponer y sin movimiento) y cierres semanales y mensuales.
+- Datos del local y medios de pago; tienda pública en `/t/<slug>`.
+- Panel `/admin` del dueño del sistema: alta de comercios, activar módulos.
 - Configuración de tipos, características, talles y colores.
 
-Fuera de la demo: caja, descuentos, informes y cierres, gestión de usuarios y
-permisos (el modelo de datos y los controles ya están), panel `/admin`,
-tienda pública y compra online, fotos en almacenamiento externo.
+Pendiente: compra online, factura electrónica (ARCA), fiado/señas, pantallas de
+usuarios y permisos (el modelo de datos y los controles ya están).
 
 ## Cómo correrlo
 
@@ -66,7 +76,14 @@ npm test                    # tests (usan la base sisges_test, que se vacía)
 npm run migracion:estado    # migraciones aplicadas / pendientes
 npm run crear-comercio -- "Nombre" slug email "contraseña" Talle Color
 npm run build:frontend      # compila el frontend dentro de backend/public
+npm run admin:hash -- "contraseña larga"   # hash para ADMIN_PASSWORD_HASH
 ```
+
+**Panel `/admin`**: solo existe si están `ADMIN_EMAIL` y `ADMIN_PASSWORD_HASH`
+en el `.env` (ver `.env.example`). Sin ellas responde 404.
+
+**Fotos en la nube**: con `ALMACENAMIENTO=s3` y las variables `S3_*` las fotos
+van a Cloudflare R2, AWS S3 o cualquier servicio compatible; si no, quedan en disco.
 
 ## Cómo está armado
 
@@ -76,13 +93,15 @@ npm run build:frontend      # compila el frontend dentro de backend/public
 - **Permisos**: cada usuario tiene un rol; el rol "Administrador" (`esAdmin`)
   tiene todo. Las rutas usan `exigirPermiso('...')` con las claves de
   `config/permisos.js` (ver costos, cambiar precios, ajustar stock, vender…).
-  Un rol también guarda su tope de descuento para cuando existan descuentos.
+  Un rol también guarda su tope de descuento (en %).
 - **Productos**: un *modelo* (diseño, con número correlativo por comercio,
   precio, características y fotos) tiene una o más *variantes* (talle + color,
   con su código y stock). Los productos no se borran: se ocultan.
-- **Stock**: es un historial de movimientos (carga, venta, devolución, ajuste)
-  con el usuario que lo hizo. `variantes.stock` es una copia del saldo que se
+- **Stock**: es un historial de movimientos (carga, compra, venta, devolución,
+  ajuste, anulación) con el usuario que lo hizo. `variantes.stock` es una copia del saldo que se
   actualiza en la misma transacción, con la fila bloqueada.
-- **Fotos**: se achican en el celular antes de subir. Hoy se guardan en disco
-  (`backend/data/fotos`); el acceso está concentrado en
-  `services/almacenamiento.js` para pasar a un servicio externo en producción.
+- **Dinero**: cada venta guarda sus pagos por medio y queda en la caja abierta.
+  Ingresos, egresos y pagos a proveedores son `movimientos_dinero`. Anular una
+  venta devuelve el stock y deja el movimiento contrario (no se borra nada).
+- **Fotos**: se achican en el celular antes de subir. Se guardan en disco
+  (`backend/data/fotos`) o en S3/R2; todo pasa por `services/almacenamiento.js`.

@@ -5,6 +5,7 @@ const compression = require('compression');
 const { forzarHttps, cabecerasSeguridad, corsRestringido, limiteGeneralApi } = require('./config/seguridad');
 const publicoRoutes = require('./routes/publico.routes');
 const appRoutes = require('./routes/app.routes');
+const adminRoutes = require('./routes/admin.routes');
 const manejadorErrores = require('./middlewares/errores');
 const AppError = require('./utils/AppError');
 const { FOTOS_DIR, URL_BASE_LOCAL } = require('./services/almacenamiento');
@@ -25,6 +26,7 @@ app.use(express.json({ limit: '200kb' }));
 
 app.get('/api/health', (req, res) => res.json({ estado: 'ok' }));
 app.use('/api/c/:slug', publicoRoutes);
+app.use('/api/admin', adminRoutes);
 app.use('/api', appRoutes);
 app.use('/api', (req, res, next) => next(AppError.notFound(`Ruta de API no encontrada: ${req.method} ${req.originalUrl}`, 'RUTA_NO_ENCONTRADA')));
 

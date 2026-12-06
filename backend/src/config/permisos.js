@@ -5,7 +5,7 @@
  *
  * Pensado para comercios con varios usuarios: por ejemplo un rol
  * "Vendedor" con solo ['vender', 'ver_productos'] y un tope de descuento
- * (rol.topeDescuento) que se aplicará cuando existan los descuentos.
+ * (rol.topeDescuento, en %) que limita los descuentos al vender.
  *
  * Para sumar un permiso: agregarlo acá y usar exigirPermiso('<clave>') en
  * la ruta (una clave desconocida hace fallar el arranque del servidor).
@@ -16,7 +16,12 @@ const PERMISOS = [
   { clave: 'cambiar_precios', nombre: 'Cambiar precios' },
   { clave: 'ver_costos', nombre: 'Ver costos' },
   { clave: 'ajustar_stock', nombre: 'Cargar y ajustar stock' },
-  { clave: 'vender', nombre: 'Registrar ventas' },
+  { clave: 'vender', nombre: 'Registrar ventas, cambios y devoluciones' },
+  { clave: 'anular_ventas', nombre: 'Anular ventas' },
+  { clave: 'manejar_caja', nombre: 'Abrir y cerrar caja, registrar entradas y salidas de dinero' },
+  { clave: 'registrar_compras', nombre: 'Registrar compras a proveedores' },
+  { clave: 'ver_estadisticas', nombre: 'Ver estadísticas y cierres' },
+  { clave: 'configurar_comercio', nombre: 'Datos del comercio y formas de pago' },
   { clave: 'configurar_catalogo', nombre: 'Configurar tipos, características, talles y colores' },
 ];
 

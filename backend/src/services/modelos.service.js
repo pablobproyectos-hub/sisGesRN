@@ -10,6 +10,7 @@ const {
   ModeloOpcion,
   Foto,
   Variante,
+  HistorialPrecio,
 } = require('../models');
 const AppError = require('../utils/AppError');
 const { conComercio } = require('../utils/scopeComercio');
@@ -136,9 +137,11 @@ function codigoVariante(ctx, numero, valor1Id, valor2Id) {
 
 /**
  * Suma cantidades a un modelo según una grilla [{ valor1Id, valor2Id, cantidad }]:
- * crea la variante si no existe y registra un movimiento de "carga".
+ * crea la variante si no existe y registra un movimiento ("carga" o "compra").
+ * Devuelve [{ variante, cantidad }] de lo que se sumó.
  */
-async function cargarGrilla(ctx, modelo, grilla, usuarioId, transaction, nota = null) {
+async function cargarGrilla(ctx, modelo, grilla, usuarioId, transaction, { nota = null, tipo = 'carga', compraId = null } = {}) {
+  const cargado = [];
   const existentes = await Variante.findAll({ where: { modeloId: modelo.id }, transaction });
   const clave = (a, b) => `${a || 0}-${b || 0}`;
   const porClave = new Map(existentes.map((v) => [clave(v.valor1Id, v.valor2Id), v]));
@@ -160,14 +163,17 @@ async function cargarGrilla(ctx, modelo, grilla, usuarioId, transaction, nota = 
       await aplicarMovimiento({
         comercioId: modelo.comercioId,
         varianteId: variante.id,
-        tipo: 'carga',
+        tipo,
         cantidad,
         usuarioId,
         nota,
+        compraId,
         transaction,
       });
+      cargado.push({ variante, cantidad });
     }
   }
+  return cargado;
 }
 
 async function siguienteNumero(comercioId, transaction) {
@@ -206,7 +212,7 @@ async function crear(comercioId, usuarioId, datos, { puedeVerCostos = true } = {
       { transaction }
     );
     await ModeloOpcion.bulkCreate(opcionIds.map((opcionId) => ({ modeloId: modelo.id, opcionId })), { transaction });
-    await cargarGrilla(ctx, modelo, grilla, usuarioId, transaction, 'Carga inicial');
+    await cargarGrilla(ctx, modelo, grilla, usuarioId, transaction, { nota: 'Carga inicial' });
     return modelo;
   });
 }
@@ -217,7 +223,7 @@ async function modeloDelComercio(comercioId, modeloId, transaction) {
   return modelo;
 }
 
-async function editar(comercioId, modeloId, datos, permisos) {
+async function editar(comercioId, modeloId, datos, permisos, usuarioId = null) {
   return sequelize.transaction(async (transaction) => {
     const ctx = await contexto(comercioId, transaction);
     const modelo = await modeloDelComercio(comercioId, modeloId, transaction);
@@ -228,6 +234,10 @@ async function editar(comercioId, modeloId, datos, permisos) {
       if (precio !== Number(modelo.precio)) {
         if (!permisos.includes('cambiar_precios')) throw AppError.forbidden('No tenés permiso para cambiar precios');
         campos.precio = precio;
+        await HistorialPrecio.create(
+          { comercioId, modeloId: modelo.id, anterior: modelo.precio, nuevo: precio, usuarioId, motivo: 'Edición' },
+          { transaction }
+        );
       }
     }
     if (datos.costo !== undefined) {
@@ -410,7 +420,67 @@ async function ficha(comercioId, modeloId, { puedeVerCostos }) {
   };
 }
 
+// --- Cambio de precios en grupo -------------------------------------------------------
+/**
+ * Calcula (y si confirmar=true, aplica) un cambio de precio a varios modelos.
+ *   modo 'porcentaje': +10 = sube 10% · -15 = baja 15%
+ *   modo 'monto':      suma o resta un monto fijo
+ *   modo 'fijo':       pone todos al mismo precio
+ * redondeo: múltiplo al que se redondea (0 = sin redondeo; 100 -> $14.380 pasa a $14.400).
+ */
+function nuevoPrecio(anterior, modo, valor, redondeo) {
+  let p = anterior;
+  if (modo === 'porcentaje') p = anterior * (1 + valor / 100);
+  else if (modo === 'monto') p = anterior + valor;
+  else if (modo === 'fijo') p = valor;
+  if (redondeo > 0) p = Math.round(p / redondeo) * redondeo;
+  return Math.max(0, Math.round(p * 100) / 100);
+}
+
+async function cambiarPrecios(comercioId, usuarioId, datos) {
+  const ids = [...new Set((Array.isArray(datos.ids) ? datos.ids : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))];
+  if (ids.length === 0) throw AppError.badRequest('No hay productos elegidos');
+  if (ids.length > 5000) throw AppError.badRequest('Demasiados productos de una vez');
+  const modo = datos.modo;
+  if (!['porcentaje', 'monto', 'fijo'].includes(modo)) throw AppError.badRequest('Elegí cómo cambiar el precio');
+  const valor = Number(datos.valor);
+  if (!Number.isFinite(valor) || (modo === 'fijo' && valor < 0) || (modo === 'porcentaje' && valor <= -100)) throw AppError.badRequest('Valor inválido');
+  const redondeo = [0, 10, 50, 100, 500, 1000].includes(Number(datos.redondeo)) ? Number(datos.redondeo) : 0;
+  const motivo = textoOpcional(datos.motivo, 160);
+
+  const ejecutar = async (transaction) => {
+    const modelos = await Modelo.findAll({
+      where: conComercio(comercioId, { id: ids }),
+      attributes: ['id', 'numero', 'nombre', 'precio'],
+      order: [['numero', 'ASC']],
+      transaction,
+      ...(transaction ? { lock: transaction.LOCK.UPDATE } : {}),
+    });
+    const cambios = modelos.map((m) => ({ id: m.id, numero: m.numero, nombre: m.nombre, anterior: Number(m.precio), nuevo: nuevoPrecio(Number(m.precio), modo, valor, redondeo) }));
+    if (transaction) {
+      for (const c of cambios) {
+        if (c.nuevo === c.anterior) continue;
+        await Modelo.update({ precio: c.nuevo }, { where: { id: c.id }, transaction });
+        await HistorialPrecio.create({ comercioId, modeloId: c.id, anterior: c.anterior, nuevo: c.nuevo, usuarioId, motivo: motivo || 'Cambio en grupo' }, { transaction });
+      }
+    }
+    return { cantidad: cambios.length, cambiados: cambios.filter((c) => c.nuevo !== c.anterior).length, cambios };
+  };
+  return datos.confirmar ? sequelize.transaction(ejecutar) : ejecutar(null);
+}
+
+async function historialPrecios(comercioId, modeloId) {
+  const filas = await HistorialPrecio.findAll({ where: conComercio(comercioId, { modeloId }), order: [['createdAt', 'DESC']], limit: 50 });
+  return filas.map((h) => ({ fecha: h.createdAt, anterior: Number(h.anterior), nuevo: Number(h.nuevo), motivo: h.motivo }));
+}
+
 module.exports = {
+  cambiarPrecios,
+  historialPrecios,
+  nuevoPrecio,
+  contexto,
+  modeloDelComercio,
+  cargarGrilla,
   crear,
   editar,
   cargarStock,

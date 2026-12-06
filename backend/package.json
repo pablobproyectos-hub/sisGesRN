@@ -13,7 +13,8 @@
     "demo": "node src/scripts/cargarDemo.js",
     "crear-comercio": "node src/scripts/crearComercio.js",
     "test": "cross-env NODE_ENV=test jest --runInBand",
-    "build:frontend": "cd ../frontend && npm run build"
+    "build:frontend": "cd ../frontend && npm run build",
+    "admin:hash": "node src/scripts/hashAdmin.js"
   },
   "engines": {
     "node": ">=20"

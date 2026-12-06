@@ -18,6 +18,16 @@ createRoot(document.getElementById('root')).render(
   </StrictMode>
 );
 
+// En la PC, la ruedita del mouse sobre un campo numérico cambia el número sin querer: se evita.
+document.addEventListener(
+  'wheel',
+  () => {
+    const activo = document.activeElement;
+    if (activo && activo.type === 'number') activo.blur();
+  },
+  { passive: true }
+);
+
 // App instalable (solo en el build de producción, para no pelear con la recarga de Vite).
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));

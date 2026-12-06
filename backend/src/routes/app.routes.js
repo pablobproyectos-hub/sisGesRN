@@ -11,6 +11,10 @@ const modelos = require('../services/modelos.service');
 const busqueda = require('../services/busqueda.service');
 const stock = require('../services/stock.service');
 const ventas = require('../services/ventas.service');
+const caja = require('../services/caja.service');
+const compras = require('../services/compras.service');
+const estadisticas = require('../services/estadisticas.service');
+const comercios = require('../services/comercios.service');
 const { LIMITE_BYTES_FOTO } = require('../services/almacenamiento');
 
 /**
@@ -29,8 +33,15 @@ router.get(
   asyncHandler(async (req, res) => {
     const comercio = await Comercio.findByPk(req.comercioId);
     res.json({
-      usuario: { id: req.usuario.id, nombre: req.usuario.nombre, rol: req.usuario.rol.nombre, permisos: req.usuario.permisos },
-      comercio: { nombre: comercio.nombre, slug: comercio.slug },
+      usuario: {
+        id: req.usuario.id,
+        nombre: req.usuario.nombre,
+        rol: req.usuario.rol.nombre,
+        esAdmin: Boolean(req.usuario.rol.esAdmin),
+        topeDescuento: req.usuario.rol.topeDescuento == null ? null : Number(req.usuario.rol.topeDescuento),
+        permisos: req.usuario.permisos,
+      },
+      comercio: { nombre: comercio.nombre, slug: comercio.slug, whatsapp: comercio.whatsapp },
       funcionalidades: await funcionalidades.mapaHabilitadas(req.comercioId),
     });
   })
@@ -53,6 +64,12 @@ const ver = exigirPermiso('ver_productos');
 const editar = exigirPermiso('editar_productos');
 
 router.get('/modelos', ver, asyncHandler(async (req, res) => res.json(await busqueda.buscarModelos(req.comercioId, req.query))));
+router.post(
+  '/modelos/precios',
+  exigirPermiso('cambiar_precios'),
+  asyncHandler(async (req, res) => res.json(await modelos.cambiarPrecios(req.comercioId, req.usuario.id, req.body || {})))
+);
+router.get('/modelos/:id/precios', ver, asyncHandler(async (req, res) => res.json(await modelos.historialPrecios(req.comercioId, id(req)))));
 router.get('/modelos/:id', ver, asyncHandler(async (req, res) => res.json(await modelos.ficha(req.comercioId, id(req), { puedeVerCostos: tienePermiso(req, 'ver_costos') }))));
 router.post(
   '/modelos',
@@ -67,7 +84,7 @@ router.put(
   '/modelos/:id',
   editar,
   asyncHandler(async (req, res) => {
-    await modelos.editar(req.comercioId, id(req), req.body || {}, req.usuario.permisos);
+    await modelos.editar(req.comercioId, id(req), req.body || {}, req.usuario.permisos, req.usuario.id);
     res.json(await modelos.ficha(req.comercioId, id(req), { puedeVerCostos: tienePermiso(req, 'ver_costos') }));
   })
 );
@@ -118,7 +135,65 @@ router.post(
   })
 );
 
-router.post('/ventas', exigirPermiso('vender'), asyncHandler(async (req, res) => res.status(201).json(await ventas.crear(req.comercioId, req.usuario.id, req.body))));
-router.get('/ventas', exigirPermiso('vender'), asyncHandler(async (req, res) => res.json(await ventas.ultimas(req.comercioId, req.query.limite))));
+const vender = exigirPermiso('vender');
+router.post('/ventas', vender, asyncHandler(async (req, res) => res.status(201).json(await ventas.crear(req.comercioId, req.usuario, req.body || {}))));
+router.get('/ventas', vender, asyncHandler(async (req, res) => res.json(await ventas.ultimas(req.comercioId, req.query.limite))));
+router.get('/ventas/:id', vender, asyncHandler(async (req, res) => res.json(await ventas.detalle(req.comercioId, id(req)))));
+router.post(
+  '/ventas/:id/anular',
+  exigirPermiso('anular_ventas'),
+  asyncHandler(async (req, res) => res.json(await ventas.anular(req.comercioId, req.usuario.id, id(req), (req.body || {}).motivo)))
+);
+router.get('/medios-pago', vender, asyncHandler(async (req, res) => res.json(await caja.medios(req.comercioId, { soloActivos: req.query.todos !== '1' }))));
+
+// --- Caja --------------------------------------------------------------------------------
+const manejarCaja = exigirPermiso('manejar_caja');
+router.get('/caja', vender, asyncHandler(async (req, res) => res.json(await caja.estado(req.comercioId))));
+router.post('/caja/abrir', manejarCaja, asyncHandler(async (req, res) => {
+  await caja.abrir(req.comercioId, req.usuario.id, req.body || {});
+  res.status(201).json(await caja.estado(req.comercioId));
+}));
+router.post('/caja/movimientos', manejarCaja, asyncHandler(async (req, res) => {
+  await caja.movimiento(req.comercioId, req.usuario.id, req.body || {});
+  res.status(201).json(await caja.estado(req.comercioId));
+}));
+router.post('/caja/cerrar', manejarCaja, asyncHandler(async (req, res) => res.json(await caja.cerrar(req.comercioId, req.usuario.id, req.body || {}))));
+router.get('/caja/historial', manejarCaja, asyncHandler(async (req, res) => res.json(await caja.historial(req.comercioId))));
+
+// --- Compras y proveedores ---------------------------------------------------------------
+const comprar = exigirPermiso('registrar_compras');
+router.get('/proveedores', comprar, asyncHandler(async (req, res) => res.json(await compras.proveedores(req.comercioId))));
+router.post('/proveedores', comprar, asyncHandler(async (req, res) => res.status(201).json(await compras.guardarProveedor(req.comercioId, null, req.body || {}))));
+router.put('/proveedores/:id', comprar, asyncHandler(async (req, res) => res.json(await compras.guardarProveedor(req.comercioId, id(req), req.body || {}))));
+router.get('/compras', comprar, asyncHandler(async (req, res) => res.json(await compras.listar(req.comercioId))));
+router.post('/compras', comprar, exigirPermiso('ajustar_stock'), asyncHandler(async (req, res) => res.status(201).json(await compras.crear(req.comercioId, req.usuario.id, req.body || {}))));
+router.get('/compras/:id', comprar, asyncHandler(async (req, res) => res.json(await compras.detalle(req.comercioId, id(req)))));
+router.post('/compras/:id/pagos', comprar, asyncHandler(async (req, res) => res.json(await compras.pagar(req.comercioId, req.usuario.id, id(req), req.body || {}))));
+
+// --- Estadísticas y cierres --------------------------------------------------------------
+const verEstadisticas = exigirPermiso('ver_estadisticas');
+const costos = (req) => ({ puedeVerCostos: tienePermiso(req, 'ver_costos') });
+router.get('/estadisticas', verEstadisticas, asyncHandler(async (req, res) => res.json(await estadisticas.calcular(req.comercioId, req.query.desde, req.query.hasta, { ...costos(req), compararDesde: req.query.compararDesde, compararHasta: req.query.compararHasta }))));
+// Resumen del día para el inicio: cada parte solo si tiene permiso para verla.
+router.get('/hoy', asyncHandler(async (req, res) => {
+  const [ventasHoy, estadoCaja] = await Promise.all([
+    tienePermiso(req, 'ver_estadisticas') ? estadisticas.delDia(req.comercioId) : null,
+    tienePermiso(req, 'vender') ? caja.estado(req.comercioId) : null,
+  ]);
+  res.json({
+    ventas: ventasHoy,
+    caja: estadoCaja && { abierta: estadoCaja.abierta, abiertaEn: estadoCaja.abiertaEn || null, efectivoEsperado: estadoCaja.efectivoEsperado ?? null },
+  });
+}));
+router.get('/estadisticas/stock', verEstadisticas, asyncHandler(async (req, res) => res.json(await estadisticas.stock(req.comercioId, costos(req)))));
+router.get('/cierres', verEstadisticas, asyncHandler(async (req, res) => res.json(await estadisticas.cierres(req.comercioId, costos(req)))));
+router.post('/cierres', verEstadisticas, asyncHandler(async (req, res) => res.status(201).json(await estadisticas.generarCierre(req.comercioId, req.usuario.id, req.body || {}))));
+
+// --- Datos del comercio y formas de pago -------------------------------------------------
+const configurarComercio = exigirPermiso('configurar_comercio');
+router.get('/comercio', vender, asyncHandler(async (req, res) => res.json(await comercios.datos(req.comercioId))));
+router.put('/comercio', configurarComercio, asyncHandler(async (req, res) => res.json(await comercios.guardarDatos(req.comercioId, req.body || {}))));
+router.post('/medios-pago', configurarComercio, asyncHandler(async (req, res) => res.status(201).json(await caja.guardarMedio(req.comercioId, null, req.body || {}))));
+router.put('/medios-pago/:id', configurarComercio, asyncHandler(async (req, res) => res.json(await caja.guardarMedio(req.comercioId, id(req), req.body || {}))));
 
 module.exports = router;

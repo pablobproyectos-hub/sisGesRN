@@ -2,7 +2,10 @@ const { Umzug, SequelizeStorage } = require('umzug');
 const { sequelize } = require('../config/database');
 
 // Lista EXPLÍCITA de migraciones (sin escanear la carpeta): se ve qué se aplica y en qué orden.
-const migraciones = [{ name: '0001-esquema-inicial', ...require('./migraciones/0001-esquema-inicial') }];
+const migraciones = [
+  { name: '0001-esquema-inicial', ...require('./migraciones/0001-esquema-inicial') },
+  { name: '0002-pagos-caja-compras-cierres', ...require('./migraciones/0002-pagos-caja-compras-cierres') },
+];
 
 const umzug = new Umzug({
   migrations: migraciones,

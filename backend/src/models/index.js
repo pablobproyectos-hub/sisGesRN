@@ -16,6 +16,12 @@ const Comercio = definir('Comercio', 'comercios', {
   digitosModelo: { type: DataTypes.INTEGER, defaultValue: 4 },
   atributo1Nombre: DataTypes.STRING,
   atributo2Nombre: DataTypes.STRING,
+  zonaHoraria: { type: DataTypes.STRING, defaultValue: 'America/Argentina/Buenos_Aires' },
+  whatsapp: DataTypes.STRING,
+  instagram: DataTypes.STRING,
+  direccion: DataTypes.STRING,
+  horario: DataTypes.STRING,
+  presentacion: DataTypes.TEXT,
 });
 
 const ComercioFuncionalidad = definir('ComercioFuncionalidad', 'comercio_funcionalidades', {
@@ -124,7 +130,14 @@ const Venta = definir('Venta', 'ventas', {
   usuarioId: DataTypes.INTEGER,
   canal: { type: DataTypes.STRING, defaultValue: 'local' },
   estado: { type: DataTypes.STRING, defaultValue: 'confirmada' },
+  subtotal: DataTypes.DECIMAL(12, 2),
+  descuento: { type: DataTypes.DECIMAL(12, 2), defaultValue: 0 },
   total: DataTypes.DECIMAL(12, 2),
+  nota: DataTypes.STRING,
+  cajaId: DataTypes.INTEGER,
+  anuladaEn: DataTypes.DATE,
+  anuladaPorId: DataTypes.INTEGER,
+  motivoAnulacion: DataTypes.STRING,
 });
 
 const VentaItem = definir('VentaItem', 'venta_items', {
@@ -135,6 +148,89 @@ const VentaItem = definir('VentaItem', 'venta_items', {
   cantidad: DataTypes.INTEGER,
   precioUnitario: DataTypes.DECIMAL(12, 2),
   subtotal: DataTypes.DECIMAL(12, 2),
+  ventaItemOrigenId: DataTypes.INTEGER,
+});
+
+const VentaPago = definir('VentaPago', 'venta_pagos', {
+  ventaId: DataTypes.INTEGER,
+  medioPagoId: DataTypes.INTEGER,
+  monto: DataTypes.DECIMAL(12, 2),
+});
+
+const MedioPago = definir('MedioPago', 'medios_pago', {
+  comercioId: DataTypes.UUID,
+  nombre: DataTypes.STRING,
+  esEfectivo: { type: DataTypes.BOOLEAN, defaultValue: false },
+  orden: { type: DataTypes.INTEGER, defaultValue: 0 },
+  activo: { type: DataTypes.BOOLEAN, defaultValue: true },
+});
+
+const Caja = definir('Caja', 'cajas', {
+  comercioId: DataTypes.UUID,
+  abiertaPorId: DataTypes.INTEGER,
+  abiertaEn: DataTypes.DATE,
+  montoInicial: DataTypes.DECIMAL(12, 2),
+  cerradaPorId: DataTypes.INTEGER,
+  cerradaEn: DataTypes.DATE,
+  esperado: DataTypes.DECIMAL(12, 2),
+  contado: DataTypes.DECIMAL(12, 2),
+  diferencia: DataTypes.DECIMAL(12, 2),
+  resumen: DataTypes.JSONB,
+  notas: DataTypes.STRING,
+});
+
+const MovimientoDinero = definir('MovimientoDinero', 'movimientos_dinero', {
+  comercioId: DataTypes.UUID,
+  tipo: DataTypes.STRING,
+  concepto: DataTypes.STRING,
+  monto: DataTypes.DECIMAL(12, 2),
+  medioPagoId: DataTypes.INTEGER,
+  cajaId: DataTypes.INTEGER,
+  usuarioId: DataTypes.INTEGER,
+  compraId: DataTypes.INTEGER,
+  ventaId: DataTypes.INTEGER,
+});
+
+const Proveedor = definir('Proveedor', 'proveedores', {
+  comercioId: DataTypes.UUID,
+  nombre: DataTypes.STRING,
+  telefono: DataTypes.STRING,
+  notas: DataTypes.STRING,
+  activo: { type: DataTypes.BOOLEAN, defaultValue: true },
+});
+
+const Compra = definir('Compra', 'compras', {
+  comercioId: DataTypes.UUID,
+  proveedorId: DataTypes.INTEGER,
+  usuarioId: DataTypes.INTEGER,
+  total: DataTypes.DECIMAL(12, 2),
+  nota: DataTypes.STRING,
+});
+
+const CompraItem = definir('CompraItem', 'compra_items', {
+  compraId: DataTypes.INTEGER,
+  varianteId: DataTypes.INTEGER,
+  cantidad: DataTypes.INTEGER,
+  costoUnitario: DataTypes.DECIMAL(12, 2),
+  subtotal: DataTypes.DECIMAL(12, 2),
+});
+
+const HistorialPrecio = definir('HistorialPrecio', 'historial_precios', {
+  comercioId: DataTypes.UUID,
+  modeloId: DataTypes.INTEGER,
+  anterior: DataTypes.DECIMAL(12, 2),
+  nuevo: DataTypes.DECIMAL(12, 2),
+  usuarioId: DataTypes.INTEGER,
+  motivo: DataTypes.STRING,
+});
+
+const Cierre = definir('Cierre', 'cierres', {
+  comercioId: DataTypes.UUID,
+  tipo: DataTypes.STRING,
+  desde: DataTypes.DATEONLY,
+  hasta: DataTypes.DATEONLY,
+  datos: DataTypes.JSONB,
+  usuarioId: DataTypes.INTEGER,
 });
 
 const MovimientoStock = definir('MovimientoStock', 'movimientos_stock', {
@@ -145,6 +241,7 @@ const MovimientoStock = definir('MovimientoStock', 'movimientos_stock', {
   stockResultante: DataTypes.INTEGER,
   usuarioId: DataTypes.INTEGER,
   ventaId: DataTypes.INTEGER,
+  compraId: DataTypes.INTEGER,
   nota: DataTypes.STRING,
 });
 
@@ -162,6 +259,17 @@ Modelo.hasMany(ModeloOpcion, { foreignKey: 'modeloId', as: 'opciones' });
 Variante.belongsTo(Modelo, { foreignKey: 'modeloId', as: 'modelo' });
 
 Venta.hasMany(VentaItem, { foreignKey: 'ventaId', as: 'items' });
+Venta.hasMany(VentaPago, { foreignKey: 'ventaId', as: 'pagos' });
+VentaItem.belongsTo(Venta, { foreignKey: 'ventaId', as: 'venta' });
+VentaPago.belongsTo(Venta, { foreignKey: 'ventaId', as: 'venta' });
+MovimientoDinero.belongsTo(MedioPago, { foreignKey: 'medioPagoId', as: 'medio' });
+MovimientoDinero.belongsTo(Usuario, { foreignKey: 'usuarioId', as: 'usuario' });
+Compra.belongsTo(Usuario, { foreignKey: 'usuarioId', as: 'usuario' });
+CompraItem.belongsTo(Variante, { foreignKey: 'varianteId', as: 'variante' });
+Caja.belongsTo(Usuario, { foreignKey: 'abiertaPorId', as: 'abiertaPor' });
+Caja.belongsTo(Usuario, { foreignKey: 'cerradaPorId', as: 'cerradaPor' });
+Compra.hasMany(CompraItem, { foreignKey: 'compraId', as: 'items' });
+Compra.belongsTo(Proveedor, { foreignKey: 'proveedorId', as: 'proveedor' });
 MovimientoStock.belongsTo(Usuario, { foreignKey: 'usuarioId', as: 'usuario' });
 MovimientoStock.belongsTo(Variante, { foreignKey: 'varianteId', as: 'variante' });
 
@@ -183,4 +291,13 @@ module.exports = {
   Venta,
   VentaItem,
   MovimientoStock,
+  VentaPago,
+  MedioPago,
+  Caja,
+  MovimientoDinero,
+  Proveedor,
+  Compra,
+  CompraItem,
+  HistorialPrecio,
+  Cierre,
 };

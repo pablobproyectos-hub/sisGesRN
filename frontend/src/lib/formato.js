@@ -15,7 +15,18 @@ export function normalizarCodigo(texto) {
     .replace(/^0+(?=\d)/, '');
 }
 
-export const TIPOS_MOVIMIENTO = { carga: 'Carga', venta: 'Venta', devolucion: 'Devolución', ajuste: 'Ajuste' };
+export const TIPOS_MOVIMIENTO = { carga: 'Carga', compra: 'Compra', venta: 'Venta', devolucion: 'Devolución', ajuste: 'Ajuste', anulacion: 'Venta anulada' };
+
+/** Fecha local YYYY-MM-DD (para filtros de fechas). */
+export function fechaISO(d = new Date()) {
+  const z = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`;
+}
+
+export function fechaCorta(iso) {
+  const [a, m, d] = String(iso).slice(0, 10).split('-');
+  return `${d}/${m}${a !== String(new Date().getFullYear()) ? `/${a.slice(2)}` : ''}`;
+}
 
 /** Plural simple en castellano: Talle -> Talles, Color -> Colores. */
 export const plural = (palabra) => (/[aeiouáéó]$/i.test(palabra) ? `${palabra}s` : `${palabra}es`);

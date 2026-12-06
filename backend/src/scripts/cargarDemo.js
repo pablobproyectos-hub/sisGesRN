@@ -14,6 +14,12 @@ const { sequelize, Comercio, TipoProducto, Caracteristica, OpcionCaracteristica,
 const { ejecutarMigraciones } = require('../db/migrar');
 const { crearComercio } = require('../services/comercios.service');
 const modelosService = require('../services/modelos.service');
+const ventasService = require('../services/ventas.service');
+const comprasService = require('../services/compras.service');
+const comerciosService = require('../services/comercios.service');
+const funcionalidades = require('../services/funcionalidades.service');
+const estadisticasService = require('../services/estadisticas.service');
+const { MedioPago, Variante, VentaPago } = require('../models');
 
 const SLUG = 'local-demo';
 const ADMIN = { nombre: 'Administración', email: 'admin@local-demo.test', password: 'demo-local-2026' };
@@ -22,7 +28,8 @@ async function borrarComercio(slug) {
   const comercio = await Comercio.findOne({ where: { slug } });
   if (!comercio) return;
   const c = { replacements: { id: comercio.id } };
-  const tablas = ['movimientos_stock', 'venta_items', 'ventas', 'fotos', 'variantes', 'modelo_opciones', 'modelos', 'tipo_caracteristicas', 'opciones_caracteristica', 'caracteristicas', 'tipos_producto', 'valores_atributo', 'usuarios', 'roles', 'comercio_funcionalidades'];
+  // compras (con sus renglones) y movimientos de dinero van antes que variantes/usuarios.
+  const tablas = ['movimientos_stock', 'movimientos_dinero', 'compras', 'venta_items', 'ventas', 'fotos', 'variantes', 'modelo_opciones', 'modelos', 'tipo_caracteristicas', 'opciones_caracteristica', 'caracteristicas', 'tipos_producto', 'valores_atributo', 'usuarios', 'roles', 'comercio_funcionalidades'];
   await sequelize.transaction(async (transaction) => {
     for (const t of tablas) {
       const where =
@@ -150,9 +157,104 @@ async function main() {
     await Foto.bulkCreate(orden.map((color, j) => ({ comercioId: cid, modeloId: modelo.id, clave: `demo:${tipo}-${color}.svg`, orden: j })));
   }
 
+  await historialDeEjemplo(cid, usuario);
+  await cierresDeEjemplo(cid, usuario);
+
   const total = await Modelo.count({ where: { comercioId: cid } });
-  console.log(`\nListo: "Local Demo" con ${total} modelos.`);
+  console.log(`\nListo: "Local Demo" con ${total} modelos, ventas de ejemplo y la tienda online prendida.`);
   console.log(`Ingreso: /c/${SLUG}  ·  ${ADMIN.email}  (contraseña en src/scripts/cargarDemo.js)\n`);
+}
+
+/** Cierres de las últimas 6 semanas y de los últimos 2 meses (más el actual), para ver cómo vienen. */
+async function cierresDeEjemplo(cid, usuario) {
+  const hoy = new Date();
+  const iso = (d) => d.toISOString().slice(0, 10);
+  for (let s = 6; s >= 0; s--) {
+    await estadisticasService.generarCierre(cid, usuario.id, { tipo: 'semanal', fecha: iso(new Date(hoy.getTime() - s * 7 * 86400000)) });
+  }
+  for (let m = 2; m >= 0; m--) {
+    await estadisticasService.generarCierre(cid, usuario.id, { tipo: 'mensual', fecha: iso(new Date(hoy.getFullYear(), hoy.getMonth() - m, 15)) });
+  }
+  console.log('Cierres de ejemplo: 7 semanales y 3 mensuales');
+}
+
+/**
+ * Movimiento de ejemplo para que Estadísticas, Compras y la tienda no se
+ * vean vacías: datos del local, una compra a un proveedor y ventas de las
+ * últimas 6 semanas (con las fechas corridas hacia atrás). Los números son
+ * pseudoaleatorios pero salen siempre iguales.
+ */
+async function historialDeEjemplo(cid, usuario) {
+  await comerciosService.guardarDatos(cid, {
+    whatsapp: '+5491100000000',
+    instagram: 'local.demo',
+    direccion: 'Av. de Ejemplo 1234, Local 5',
+    horario: 'Lunes a sábados de 10 a 20',
+    presentacion: 'Ropa de mujer: básicos y prendas de temporada. Consultanos por WhatsApp y te reservamos el talle.',
+  });
+  await funcionalidades.cambiar(cid, 'tienda_online', true);
+  // Los productos "se cargaron" hace 70 días (así se ve qué no se vende).
+  await sequelize.query(`UPDATE modelos SET "createdAt" = now() - interval '70 days' WHERE "comercioId" = :cid`, { replacements: { cid } });
+  await sequelize.query(`UPDATE movimientos_stock SET "createdAt" = now() - interval '70 days' WHERE "comercioId" = :cid`, { replacements: { cid } });
+
+  let semilla = 7;
+  const azar = () => ((semilla = (semilla * 16807) % 2147483647) - 1) / 2147483646;
+  const elegir = (lista) => lista[Math.floor(azar() * lista.length)];
+  const fechar = (tabla, campo, id, fecha) =>
+    sequelize.query(`UPDATE ${tabla} SET "createdAt" = :fecha, "updatedAt" = :fecha WHERE "${campo}" = :id`, { replacements: { fecha, id } });
+  const haceDias = (dias, hora) => {
+    const d = new Date();
+    d.setDate(d.getDate() - dias);
+    d.setHours(hora, Math.floor(azar() * 60), 0, 0);
+    return d;
+  };
+  const admin = { id: usuario.id, rol: { esAdmin: true } };
+
+  // Una compra hace 40 días: entran 3 de cada variante de los primeros 4 modelos.
+  const prov = await comprasService.guardarProveedor(cid, null, { nombre: 'Taller de ejemplo', telefono: '11 0000-0000' });
+  const modelos = await Modelo.findAll({ where: { comercioId: cid }, order: [['numero', 'ASC']] });
+  const items = [];
+  for (const m of modelos.slice(0, 4)) {
+    const vs = await Variante.findAll({ where: { modeloId: m.id } });
+    for (const v of vs) items.push({ modeloId: m.id, valor1Id: v.valor1Id, valor2Id: v.valor2Id, cantidad: 3, costoUnitario: Number(m.costo) });
+  }
+  const medios = await MedioPago.findAll({ where: { comercioId: cid }, order: [['orden', 'ASC']] });
+  const compra = await comprasService.crear(cid, usuario.id, { proveedorId: prov.id, items, pago: { medioPagoId: medios[1].id, monto: 150000 }, nota: 'Compra de ejemplo' });
+  const fechaCompra = haceDias(40, 11);
+  await fechar('compras', 'id', compra.id, fechaCompra);
+  await fechar('movimientos_stock', 'compraId', compra.id, fechaCompra);
+  await fechar('movimientos_dinero', 'compraId', compra.id, fechaCompra);
+
+  // Ventas de los últimos 42 días (más los sábados, nada los domingos).
+  const pesosMedio = [0, 0, 0, 1, 1, 2, 3, 4, 4]; // índice en "medios": más efectivo y transferencia
+  let cantidad = 0;
+  // Hoy siempre hay 2 ventas (un rato antes de cargar la demo), para que el inicio muestre algo.
+  for (let dias = 42; dias >= 0; dias--) {
+    const dia = haceDias(dias, 12).getDay();
+    const porDia = dias === 0 ? 2 : dia === 0 ? 0 : dia === 6 ? 3 : Math.floor(azar() * 3);
+    for (let k = 0; k < porDia; k++) {
+      const disponibles = (await Variante.findAll({ where: { comercioId: cid, activo: true }, attributes: ['id', 'stock'] })).filter((v) => v.stock > 1);
+      if (!disponibles.length) break;
+      const lineas = [{ varianteId: elegir(disponibles).id, cantidad: 1 }];
+      const otra = elegir(disponibles);
+      if (azar() < 0.3 && otra.id !== lineas[0].varianteId) lineas.push({ varianteId: otra.id, cantidad: 1 });
+      const venta = await ventasService.crear(cid, admin, {
+        items: lineas,
+        descuento: azar() < 0.2 ? { tipo: 'porcentaje', valor: 10 } : undefined,
+      });
+      await VentaPago.update({ medioPagoId: medios[elegir(pesosMedio)].id }, { where: { ventaId: venta.id } });
+      let hora = haceDias(dias, 10 + Math.floor(azar() * 10));
+      if (dias === 0) {
+        const medianoche = new Date();
+        medianoche.setHours(0, 0, 0, 0);
+        hora = new Date(Math.max(Date.now() - (k + 1) * 47 * 60000, medianoche.getTime() + (k + 1) * 60000));
+      }
+      await fechar('ventas', 'id', venta.id, hora);
+      await fechar('movimientos_stock', 'ventaId', venta.id, hora);
+      cantidad++;
+    }
+  }
+  console.log(`Ventas de ejemplo: ${cantidad}`);
 }
 
 main()

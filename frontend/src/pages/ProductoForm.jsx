@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api';
+import { plata } from '../lib/formato';
 import { achicarFoto } from '../lib/imagen';
 import { useCatalogo, useSesion } from '../lib/sesion';
 import { Barra } from '../components/Layout';
@@ -13,6 +14,16 @@ import { IconoBasura, IconoCamara, IconoEstrella } from '../components/Iconos';
  * precio y cantidades; las características y la ubicación se pueden
  * completar después.
  */
+/** Número de paso que se vuelve un tilde cuando el paso está completo. */
+function Num({ n, listo, mostrar }) {
+  if (!mostrar) return null;
+  return (
+    <span className={`paso-num${listo ? ' paso-num--listo' : ''}`} aria-hidden="true">
+      {listo ? '✓' : n}
+    </span>
+  );
+}
+
 export default function ProductoForm() {
   const { slug, id } = useParams();
   const [params] = useSearchParams();
@@ -192,30 +203,31 @@ export default function ProductoForm() {
 
         {/* Fotos */}
         <div className="campo">
-          <span>Fotos</span>
+          <span className="paso-titulo"><Num n={1} listo={fotosActuales.length + fotosNuevas.length > 0} mostrar={!esEdicion} />Fotos</span>
           <div className="carrusel" style={{ paddingBottom: 4 }}>
             {fotosActuales.map((f, i) => (
-              <div key={f.id} style={{ position: 'relative', flex: '0 0 130px' }}>
-                <img src={f.url} alt="" style={{ width: 130, aspectRatio: '4/5', objectFit: 'cover', borderRadius: 10 }} />
-                <div style={{ position: 'absolute', right: 4, top: 4, display: 'flex', gap: 4 }}>
+              <div key={f.id} className="foto-tile">
+                <img src={f.url} alt="" />
+                {i === 0 && <span className="foto-tile__principal">Principal</span>}
+                <div className="foto-tile__acciones">
                   {i > 0 && (
-                    <button type="button" className="icono-btn" style={{ background: '#fffd', width: 36, height: 36 }} aria-label="Usar como principal" onClick={() => principal(f.id)}>
+                    <button type="button" className="icono-btn" aria-label="Usar como principal" onClick={() => principal(f.id)}>
                       <IconoEstrella />
                     </button>
                   )}
-                  <button type="button" className="icono-btn" style={{ background: '#fffd', width: 36, height: 36 }} aria-label="Borrar foto" onClick={() => borrarFoto(f.id)}>
+                  <button type="button" className="icono-btn" aria-label="Borrar foto" onClick={() => borrarFoto(f.id)}>
                     <IconoBasura />
                   </button>
                 </div>
               </div>
             ))}
             {fotosNuevas.map((f, i) => (
-              <div key={f.url} style={{ position: 'relative', flex: '0 0 130px' }}>
-                <img src={f.url} alt="" style={{ width: 130, aspectRatio: '4/5', objectFit: 'cover', borderRadius: 10 }} />
+              <div key={f.url} className="foto-tile">
+                <img src={f.url} alt="" />
                 <button
                   type="button"
                   className="icono-btn"
-                  style={{ position: 'absolute', right: 4, top: 4, background: '#fffd', width: 36, height: 36 }}
+                  style={{ position: 'absolute', right: 4, top: 4 }}
                   aria-label="Quitar foto"
                   onClick={() => setFotosNuevas((l) => l.filter((_, j) => j !== i))}
                 >
@@ -227,10 +239,10 @@ export default function ProductoForm() {
               <button
                 type="button"
                 onClick={() => inputFoto.current.click()}
-                style={{ flex: '0 0 130px', aspectRatio: '4/5', borderRadius: 10, border: '2px dashed var(--borde)', background: 'var(--superficie)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, color: 'var(--tinta-2)' }}
+                className="foto-agregar"
               >
                 <IconoCamara />
-                <span style={{ fontSize: '0.85rem' }}>Sacar o elegir foto</span>
+                <span>Sacar o elegir foto</span>
               </button>
             )}
           </div>
@@ -249,7 +261,7 @@ export default function ProductoForm() {
 
         {/* Tipo */}
         <div className="campo">
-          <span>Tipo de producto</span>
+          <span className="paso-titulo"><Num n={2} listo={Boolean(tipoId)} mostrar={!esEdicion} />Tipo de producto</span>
           <div className="chips">
             {cat.tipos
               .filter((t) => t.activo || t.id === tipoId)
@@ -263,7 +275,7 @@ export default function ProductoForm() {
 
         <div style={{ display: 'grid', gridTemplateColumns: puede('ver_costos') && verDetalles ? '1fr 1fr' : '1fr', gap: 12 }}>
           <label className="campo">
-            <span>Precio de venta</span>
+            <span className="paso-titulo"><Num n={3} listo={Number(precio) > 0} mostrar={!esEdicion} />Precio de venta</span>
             <input
               className="input input--precio num"
               type="number"
@@ -287,7 +299,7 @@ export default function ProductoForm() {
         {/* Cantidades (solo al cargar; después se suma desde la ficha) */}
         {!esEdicion && (
           <section className="tarjeta" style={{ marginBottom: 14 }}>
-            <h2 style={{ marginBottom: 12 }}>Cantidades</h2>
+            <h2 className="paso-titulo" style={{ marginBottom: 12 }}><Num n={4} listo={totalPrendas > 0} mostrar />Cantidades</h2>
             <GrillaCarga valor={grilla} onCambiar={setGrilla} />
           </section>
         )}
@@ -349,9 +361,16 @@ export default function ProductoForm() {
         )}
 
         <Aviso>{error}</Aviso>
-        <button className="btn btn--primario btn--ancho btn--grande" disabled={guardando}>
-          {guardando ? 'Guardando…' : esEdicion ? 'Guardar cambios' : totalPrendas ? `Guardar (${totalPrendas} ${totalPrendas === 1 ? 'prenda' : 'prendas'})` : 'Guardar producto'}
-        </button>
+        <div className="guardar-fijo">
+          {!esEdicion && (tipo || Number(precio) > 0 || totalPrendas > 0) && (
+            <div className="guardar-fijo__resumen una-linea">
+              {[tipo?.nombre, Number(precio) > 0 && plata(precio), totalPrendas > 0 && `${totalPrendas} ${totalPrendas === 1 ? 'prenda' : 'prendas'}`].filter(Boolean).join(' · ')}
+            </div>
+          )}
+          <button className="btn btn--primario btn--ancho btn--grande" disabled={guardando}>
+            {guardando ? 'Guardando…' : esEdicion ? 'Guardar cambios' : 'Guardar producto'}
+          </button>
+        </div>
 
         {esEdicion && (
           <div className="tarjeta" style={{ marginTop: 20 }}>

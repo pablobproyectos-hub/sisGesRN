@@ -1,6 +1,7 @@
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { useSesion } from './lib/sesion';
-import { almacen } from './lib/api';
+import { almacen, api } from './lib/api';
 import Layout from './components/Layout';
 import Login from './pages/Login';
 import Productos from './pages/Productos';
@@ -11,6 +12,14 @@ import Etiquetas from './pages/Etiquetas';
 import PorCodigo from './pages/PorCodigo';
 import Mas from './pages/Mas';
 import Config from './pages/Config';
+import Caja from './pages/Caja';
+import Compras from './pages/Compras';
+import Comercio from './pages/Comercio';
+import Admin from './pages/Admin';
+import { ProductoTienda, Tienda } from './pages/Tienda';
+
+// Trae la librería de gráficos: se descarga recién al abrir la pantalla.
+const Estadisticas = lazy(() => import('./pages/Estadisticas'));
 
 /** Exige sesión del MISMO comercio que la URL; si no, al login de ese comercio. */
 function ConSesion({ children }) {
@@ -20,9 +29,24 @@ function ConSesion({ children }) {
   if (cargando) return <div className="cargando">Cargando…</div>;
   if (error) return <div className="contenido"><div className="aviso aviso--error">{error}</div></div>;
   if (!sesion || sesion.comercio.slug !== slug) {
+    // QR de una etiqueta escaneado por alguien sin sesión (un cliente).
+    const qr = /^\/c\/[^/]+\/p\/([^/]+)$/.exec(location.pathname);
+    if (qr) return <QrSinSesion slug={slug} codigo={decodeURIComponent(qr[1])} />;
     return <Navigate to={`/c/${slug}/login`} replace state={{ desde: location.pathname + location.search }} />;
   }
   return children;
+}
+
+/** Si la tienda online está prendida, el cliente ve el producto ahí; si no, va al login. */
+function QrSinSesion({ slug, codigo }) {
+  const [destino, setDestino] = useState(null);
+  useEffect(() => {
+    api(`/c/${slug}`)
+      .then((c) => setDestino(c.tienda ? `/t/${slug}/p/${encodeURIComponent(codigo)}` : `/c/${slug}/login`))
+      .catch(() => setDestino(`/c/${slug}/login`));
+  }, [slug, codigo]);
+  if (!destino) return <div className="cargando">Cargando…</div>;
+  return <Navigate to={destino} replace state={{ desde: `/c/${slug}/p/${codigo}` }} />;
 }
 
 function Inicio() {
@@ -43,6 +67,9 @@ export default function App() {
     <Routes>
       <Route path="/" element={<Inicio />} />
       <Route path="/c/:slug/login" element={<Login />} />
+      <Route path="/t/:slug" element={<Tienda />} />
+      <Route path="/t/:slug/p/:codigo" element={<ProductoTienda />} />
+      <Route path="/admin" element={<Admin />} />
       <Route
         path="/c/:slug"
         element={
@@ -60,6 +87,10 @@ export default function App() {
         <Route path="etiquetas" element={<Etiquetas />} />
         <Route path="mas" element={<Mas />} />
         <Route path="config" element={<Config />} />
+        <Route path="caja" element={<Caja />} />
+        <Route path="compras" element={<Compras />} />
+        <Route path="estadisticas" element={<Suspense fallback={<div className="cargando">Cargando…</div>}><Estadisticas /></Suspense>} />
+        <Route path="comercio" element={<Comercio />} />
       </Route>
       <Route path="*" element={<Inicio />} />
     </Routes>

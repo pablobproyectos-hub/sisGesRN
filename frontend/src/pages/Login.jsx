@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Navigate, useLocation, useParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useSesion } from '../lib/sesion';
 import { Aviso } from '../components/Comunes';
@@ -14,6 +14,7 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState(null);
   const [enviando, setEnviando] = useState(false);
+  const [verClave, setVerClave] = useState(false);
 
   useEffect(() => {
     api(`/c/${slug}`)
@@ -40,7 +41,7 @@ export default function Login() {
 
   return (
     <main className="login">
-      <form className="login__caja" onSubmit={enviar}>
+      <form className="login__caja tarjeta" onSubmit={enviar}>
         <img src="/icono.svg" alt="" className="login__marca" />
         {noExiste ? (
           <Aviso>No encontramos ningún comercio en esta dirección. Revisá el link.</Aviso>
@@ -56,12 +57,22 @@ export default function Login() {
             </label>
             <label className="campo">
               <span>Contraseña</span>
-              <input className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+              <div className="campo-clave">
+                <input className="input" type={verClave ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+                <button type="button" className="campo-clave__ver" onClick={() => setVerClave(!verClave)} aria-label={verClave ? 'Ocultar contraseña' : 'Mostrar contraseña'}>
+                  {verClave ? 'Ocultar' : 'Ver'}
+                </button>
+              </div>
             </label>
             <Aviso>{error}</Aviso>
             <button className="btn btn--primario btn--ancho btn--grande" disabled={enviando}>
               {enviando ? 'Ingresando…' : 'Ingresar'}
             </button>
+            {comercio?.tienda && (
+              <p className="muy-tenue" style={{ textAlign: 'center', margin: '16px 0 0' }}>
+                ¿Sos cliente? <Link to={`/t/${slug}`}>Mirá el catálogo</Link>
+              </p>
+            )}
           </>
         )}
       </form>

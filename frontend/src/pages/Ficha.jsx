@@ -6,6 +6,7 @@ import { useCatalogo, useSesion } from '../lib/sesion';
 import { useCarrito } from '../lib/carrito';
 import { Barra } from '../components/Layout';
 import { Aviso, BadgeStock, Hoja, Paso, useTostada } from '../components/Comunes';
+import Carrusel from '../components/Carrusel';
 import GrillaStock from '../components/GrillaStock';
 import GrillaCarga, { grillaAPedido } from '../components/GrillaCarga';
 import { IconoCaja, IconoCarrito, IconoCopiar, IconoEditar, IconoEtiqueta, IconoHistorial, IconoUbicacion } from '../components/Iconos';
@@ -80,30 +81,29 @@ export default function Ficha() {
           </div>
         )}
         {!ficha.activo && <Aviso tipo="info">Este producto está oculto: no aparece en las búsquedas.</Aviso>}
-        {ficha.fotos.length ? (
-          <div className={`carrusel${ficha.fotos.length === 1 ? ' carrusel--sola' : ''}`}>
-            {ficha.fotos.map((f) => (
-              <img key={f.id} src={f.url} alt={ficha.nombre} />
-            ))}
-          </div>
-        ) : (
-          <div className="sin-foto">Sin foto</div>
-        )}
+        <div className="ficha-cabeza">
+          <Carrusel urls={ficha.fotos.map((f) => f.url)} alt={ficha.nombre} />
 
-        <div style={{ marginTop: 16 }}>
-          <span className="codigo muy-tenue">
-            Modelo {ficha.codigoBase} · {ficha.tipo.nombre}
-          </span>
-          <h1 style={{ marginTop: 2 }}>{ficha.nombre}</h1>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, marginTop: 6, flexWrap: 'wrap' }}>
-            <span className="precio-grande num">{plata(ficha.precio)}</span>
-            <BadgeStock stock={ficha.stockTotal} />
+          <div className="ficha-info">
+            <span className="codigo muy-tenue">
+              Modelo {ficha.codigoBase} · {ficha.tipo.nombre}
+            </span>
+            <h1 style={{ marginTop: 2 }}>{ficha.nombre}</h1>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, marginTop: 6, flexWrap: 'wrap' }}>
+              <span className="precio-grande num">{plata(ficha.precio)}</span>
+              <BadgeStock stock={ficha.stockTotal} />
+            </div>
+            {ficha.costo > 0 && ficha.precio > 0 && (
+              <p className="muy-tenue" style={{ margin: '4px 0 0' }}>
+                Costo {plata(ficha.costo)} · ganás {plata(ficha.precio - ficha.costo)} por prenda ({Math.round(((ficha.precio - ficha.costo) / ficha.precio) * 100)} % del precio)
+              </p>
+            )}
+            {ficha.ubicacion && (
+              <p className="ficha-ubicacion">
+                <IconoUbicacion /> {ficha.ubicacion}
+              </p>
+            )}
           </div>
-          {ficha.ubicacion && (
-            <p className="tenue" style={{ display: 'flex', alignItems: 'center', gap: 6, margin: '8px 0 0' }}>
-              <IconoUbicacion /> {ficha.ubicacion}
-            </p>
-          )}
         </div>
 
         <section className="seccion tarjeta">
