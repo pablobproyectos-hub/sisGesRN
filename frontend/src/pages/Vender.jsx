@@ -117,7 +117,7 @@ export default function Vender() {
           <IconoBuscar />
           <input
             className="input"
-            placeholder="Código, número de modelo o nombre"
+            placeholder="Código o nombre"
             aria-label="Buscar producto para vender"
             autoComplete="off"
             enterKeyHint="search"
@@ -769,7 +769,7 @@ function Cobrar({ carrito, sesion, onCerrar, onListo }) {
       </label>
 
       <Aviso>{error}</Aviso>
-      <button type="button" className="btn btn--acento btn--ancho btn--grande" onClick={confirmar} disabled={guardando || !medios || pasaTope || falta !== 0 || faltaCuenta || faltaCliente}>
+      <button type="button" className="btn btn--acento btn--ancho btn--grande" onClick={confirmar} aria-busy={guardando} disabled={guardando || !medios || pasaTope || falta !== 0 || faltaCuenta || faltaCliente}>
         {guardando
           ? 'Registrando…'
           : faltaCuenta

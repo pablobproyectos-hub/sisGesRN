@@ -1,4 +1,5 @@
-import { NavLink, Outlet, useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useSesion } from '../lib/sesion';
 import { useCarrito } from '../lib/carrito';
 import { IconoAtras, IconoCarrito, IconoEtiqueta, IconoMas, IconoMenu, IconoPercha } from './Iconos';
@@ -7,6 +8,10 @@ import { IconoAtras, IconoCarrito, IconoEtiqueta, IconoMas, IconoMenu, IconoPerc
 export function Barra({ titulo, atras, acciones }) {
   const navegar = useNavigate();
   const { sesion } = useSesion();
+  // La pestaña del navegador dice dónde estás (útil con varias abiertas).
+  useEffect(() => {
+    if (typeof titulo === 'string' && titulo) document.title = `${titulo} · ${sesion?.comercio.nombre || 'Gestión'}`;
+  }, [titulo, sesion?.comercio.nombre]);
   return (
     <header className="barra">
       <div className="barra__fila">
@@ -25,8 +30,34 @@ export function Barra({ titulo, atras, acciones }) {
   );
 }
 
+/** Aviso fijo cuando se corta internet: lo que se guarde ahora no llega al servidor. */
+function AvisoSinConexion() {
+  const [enLinea, setEnLinea] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
+  useEffect(() => {
+    const on = () => setEnLinea(true);
+    const off = () => setEnLinea(false);
+    window.addEventListener('online', on);
+    window.addEventListener('offline', off);
+    return () => {
+      window.removeEventListener('online', on);
+      window.removeEventListener('offline', off);
+    };
+  }, []);
+  if (enLinea) return null;
+  return (
+    <div className="sin-conexion" role="status">
+      Sin conexión. Revisá tu internet: lo que hagas ahora no se va a guardar.
+    </div>
+  );
+}
+
 export default function Layout() {
   const { slug } = useParams();
+  const { pathname } = useLocation();
+  // Al cambiar de pantalla se vuelve arriba (como en una app nativa).
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
   const { cantidadTotal } = useCarrito();
   const { sesion } = useSesion();
   const base = `/c/${slug}`;
@@ -39,7 +70,10 @@ export default function Layout() {
   ];
   return (
     <div className="app">
-      <Outlet />
+      <AvisoSinConexion />
+      <div className="pantalla" key={pathname}>
+        <Outlet />
+      </div>
       <nav className="nav" aria-label="Principal">
         <div className="nav__marca" aria-hidden="true">
           <span className="nav__logo">{(sesion?.comercio.nombre || 'R').trim().charAt(0).toUpperCase()}</span>

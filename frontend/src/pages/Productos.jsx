@@ -137,7 +137,7 @@ export default function Productos() {
             className="input"
             type="search"
             enterKeyHint="search"
-            placeholder="Código o nombre (ej. 147MN, remera)"
+            placeholder="Código o nombre"
             aria-label="Buscar productos"
             value={texto}
             onChange={(e) => setTexto(e.target.value)}
