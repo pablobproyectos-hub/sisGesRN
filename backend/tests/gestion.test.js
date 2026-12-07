@@ -38,7 +38,7 @@ afterAll(() => sequelize.close());
 
 describe('formas de pago', () => {
   test('un comercio nuevo trae las formas de pago básicas', () => {
-    expect(medios.map((m) => m.nombre)).toEqual(['Efectivo', 'Transferencia', 'Débito', 'Crédito', 'Mercado Pago']);
+    expect(medios.map((m) => m.nombre)).toEqual(['Efectivo', 'Transferencia', 'Débito', 'Crédito', 'Mercado Pago', 'Cuenta corriente']);
     expect(medios.find((m) => m.nombre === 'Efectivo').esEfectivo).toBe(true);
   });
 
@@ -92,7 +92,7 @@ describe('ventas con pagos, descuentos, cambios y anulación', () => {
   test('sin pagos se toma todo en efectivo', async () => {
     const res = await vender({ items: [{ varianteId: variante(modelo, 'M', 'Negro').id, cantidad: 1 }] });
     expect(res.status).toBe(201);
-    expect(res.body.pagos).toEqual([{ medioPagoId: medios[0].id, monto: 10000, medio: 'Efectivo' }]);
+    expect(res.body.pagos).toEqual([{ medioPagoId: medios[0].id, monto: 10000, medio: 'Efectivo', cuentaDestinoId: null }]);
   });
 
   test('el vendedor no puede pasar su tope de descuento', async () => {

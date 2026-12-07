@@ -13,8 +13,10 @@ const stock = require('../services/stock.service');
 const ventas = require('../services/ventas.service');
 const caja = require('../services/caja.service');
 const compras = require('../services/compras.service');
+const clientes = require('../services/clientes.service');
 const estadisticas = require('../services/estadisticas.service');
 const comercios = require('../services/comercios.service');
+const usuarios = require('../services/usuarios.service');
 const { LIMITE_BYTES_FOTO } = require('../services/almacenamiento');
 
 /**
@@ -145,6 +147,19 @@ router.post(
   asyncHandler(async (req, res) => res.json(await ventas.anular(req.comercioId, req.usuario.id, id(req), (req.body || {}).motivo)))
 );
 router.get('/medios-pago', vender, asyncHandler(async (req, res) => res.json(await caja.medios(req.comercioId, { soloActivos: req.query.todos !== '1' }))));
+router.get('/cuentas-destino', vender, asyncHandler(async (req, res) => res.json(await caja.cuentas(req.comercioId, { soloActivas: req.query.todas !== '1' }))));
+
+// --- Clientes y cuentas corrientes --------------------------------------------------------
+// Buscar y dar de alta un cliente se puede al vender; la ficha, cobros y ajustes piden su permiso.
+const cuentasCorrientes = exigirPermiso('cuentas_corrientes');
+router.get('/clientes', vender, asyncHandler(async (req, res) => res.json(await clientes.listar(req.comercioId, req.query))));
+router.post('/clientes', vender, asyncHandler(async (req, res) => res.status(201).json(await clientes.guardar(req.comercioId, null, req.body || {}))));
+router.get('/clientes/:id', cuentasCorrientes, asyncHandler(async (req, res) => res.json(await clientes.ficha(req.comercioId, id(req)))));
+router.get('/clientes/:id/estado-cuenta', cuentasCorrientes, asyncHandler(async (req, res) => res.json(await clientes.estadoCuenta(req.comercioId, id(req)))));
+router.put('/clientes/:id', cuentasCorrientes, asyncHandler(async (req, res) => res.json(await clientes.guardar(req.comercioId, id(req), req.body || {}))));
+router.post('/clientes/:id/pagos', cuentasCorrientes, asyncHandler(async (req, res) => res.status(201).json(await clientes.registrarPago(req.comercioId, req.usuario.id, id(req), req.body || {}))));
+router.post('/clientes/:id/prendas', cuentasCorrientes, asyncHandler(async (req, res) => res.status(201).json(await clientes.cargarPrenda(req.comercioId, req.usuario.id, id(req), req.body || {}))));
+router.post('/clientes/:id/ajustes', cuentasCorrientes, asyncHandler(async (req, res) => res.status(201).json(await clientes.ajustar(req.comercioId, req.usuario.id, id(req), req.body || {}))));
 
 // --- Caja --------------------------------------------------------------------------------
 const manejarCaja = exigirPermiso('manejar_caja');
@@ -182,7 +197,12 @@ router.get('/hoy', asyncHandler(async (req, res) => {
   ]);
   res.json({
     ventas: ventasHoy,
-    caja: estadoCaja && { abierta: estadoCaja.abierta, abiertaEn: estadoCaja.abiertaEn || null, efectivoEsperado: estadoCaja.efectivoEsperado ?? null },
+    caja: estadoCaja && {
+      abierta: estadoCaja.abierta,
+      abiertaEn: estadoCaja.abiertaEn || null,
+      efectivoEsperado: estadoCaja.efectivoEsperado ?? null,
+      arrancaCon: estadoCaja.arrancaCon ?? null,
+    },
   });
 }));
 router.get('/estadisticas/stock', verEstadisticas, asyncHandler(async (req, res) => res.json(await estadisticas.stock(req.comercioId, costos(req)))));
@@ -195,5 +215,21 @@ router.get('/comercio', vender, asyncHandler(async (req, res) => res.json(await 
 router.put('/comercio', configurarComercio, asyncHandler(async (req, res) => res.json(await comercios.guardarDatos(req.comercioId, req.body || {}))));
 router.post('/medios-pago', configurarComercio, asyncHandler(async (req, res) => res.status(201).json(await caja.guardarMedio(req.comercioId, null, req.body || {}))));
 router.put('/medios-pago/:id', configurarComercio, asyncHandler(async (req, res) => res.json(await caja.guardarMedio(req.comercioId, id(req), req.body || {}))));
+router.post('/cuentas-destino', configurarComercio, asyncHandler(async (req, res) => res.status(201).json(await caja.guardarCuenta(req.comercioId, null, req.body || {}))));
+router.put('/cuentas-destino/:id', configurarComercio, asyncHandler(async (req, res) => res.json(await caja.guardarCuenta(req.comercioId, id(req), req.body || {}))));
+
+// --- Usuarios y roles --------------------------------------------------------------------
+const gestionarUsuarios = exigirPermiso('gestionar_usuarios');
+router.get('/usuarios', gestionarUsuarios, asyncHandler(async (req, res) => res.json(await usuarios.listar(req.comercioId))));
+router.post('/usuarios', gestionarUsuarios, asyncHandler(async (req, res) => res.status(201).json(await usuarios.crear(req.comercioId, req.body || {}))));
+router.put('/usuarios/:id', gestionarUsuarios, asyncHandler(async (req, res) => res.json(await usuarios.editar(req.comercioId, req.usuario.id, id(req), req.body || {}))));
+router.post('/usuarios/:id/clave', gestionarUsuarios, asyncHandler(async (req, res) => res.json(await usuarios.cambiarClave(req.comercioId, id(req), (req.body || {}).password))));
+router.get('/roles', gestionarUsuarios, asyncHandler(async (req, res) => res.json(await usuarios.roles(req.comercioId))));
+router.post('/roles', gestionarUsuarios, asyncHandler(async (req, res) => res.status(201).json(await usuarios.guardarRol(req.comercioId, null, req.body || {}))));
+router.put('/roles/:id', gestionarUsuarios, asyncHandler(async (req, res) => res.json(await usuarios.guardarRol(req.comercioId, id(req), req.body || {}))));
+router.delete('/roles/:id', gestionarUsuarios, asyncHandler(async (req, res) => {
+  await usuarios.borrarRol(req.comercioId, id(req));
+  res.status(204).end();
+}));
 
 module.exports = router;

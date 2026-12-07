@@ -3,15 +3,17 @@ import { useParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useSesion } from '../lib/sesion';
 import { Barra } from '../components/Layout';
-import { Aviso, useTostada } from '../components/Comunes';
+import { Aviso, EstadoVacio, Hoja, useTostada } from '../components/Comunes';
+import { IconoMas } from '../components/Iconos';
 
-/** Datos del local (los ve el cliente en la tienda online) y formas de pago. */
+/** Datos del local (los ve el cliente en la tienda online), formas de pago y cuentas de transferencias. */
 export default function Comercio() {
   const { slug } = useParams();
   const { sesion } = useSesion();
   const [datos, setDatos] = useState(null);
   const [medios, setMedios] = useState([]);
-  const [nuevoMedio, setNuevoMedio] = useState('');
+  const [hoja, setHoja] = useState(null);
+  const [cuentas, setCuentas] = useState([]);
   const [error, setError] = useState(null);
   const [guardando, setGuardando] = useState(false);
   const [tostada, avisar] = useTostada();
@@ -19,10 +21,24 @@ export default function Comercio() {
   const urlTienda = `${window.location.origin}/t/${slug}`;
 
   const cargarMedios = () => api('/medios-pago', { query: { todos: 1 } }).then(setMedios);
+  const cargarCuentas = () => api('/cuentas-destino', { query: { todas: 1 } }).then(setCuentas);
   useEffect(() => {
     api('/comercio').then(setDatos).catch((e) => setError(e.message));
     cargarMedios();
+    cargarCuentas();
   }, []);
+
+  const guardarCuenta = async (id, datosCuenta) => {
+    setError(null);
+    try {
+      await api(id ? `/cuentas-destino/${id}` : '/cuentas-destino', { metodo: id ? 'PUT' : 'POST', datos: datosCuenta });
+      await cargarCuentas();
+      return true;
+    } catch (err) {
+      setError(err.message);
+      return false;
+    }
+  };
 
   const guardar = async (e) => {
     e.preventDefault();
@@ -57,7 +73,7 @@ export default function Comercio() {
   return (
     <>
       <Barra titulo="Datos del local" atras={`/c/${slug}/mas`} />
-      <main className="contenido" style={{ paddingTop: 14 }}>
+      <main className="contenido contenido--columnas" style={{ paddingTop: 14, paddingBottom: 30 }}>
         <Aviso>{error}</Aviso>
         <section className="tarjeta">
           <h2>Tienda online</h2>
@@ -103,6 +119,10 @@ export default function Comercio() {
             {campo('direccion', 'Dirección', { placeholder: 'Av. Siempre Viva 742, Local 3', maxLength: 160 })}
             {campo('horario', 'Horario', { placeholder: 'Lunes a sábados de 10 a 20', maxLength: 160 })}
             <label className="campo">
+              <span>Días para pagar lo que se compra a cuenta</span>
+              <input className="input num" type="number" inputMode="numeric" min="1" max="365" value={datos.plazoCuentaDias ?? 30} onChange={(e) => setDatos({ ...datos, plazoCuentaDias: Number(e.target.value) })} />
+            </label>
+            <label className="campo">
               <span>Presentación (aparece arriba en la tienda)</span>
               <textarea className="input" rows={3} maxLength={600} value={datos.presentacion || ''} onChange={(e) => setDatos({ ...datos, presentacion: e.target.value })} />
             </label>
@@ -112,46 +132,165 @@ export default function Comercio() {
           </form>
         )}
 
-        <section className="seccion tarjeta">
-          <h2>Formas de pago</h2>
-          <p className="muy-tenue" style={{ margin: '4px 0 8px' }}>
-            Las que aparecen al cobrar. La marcada como efectivo es la que se controla al cerrar la caja. Las que no uses, apagalas (no se borran para no perder el historial).
-          </p>
-          <ul className="lista">
-            {medios.map((m) => (
-              <li key={m.id}>
-                <div style={{ flex: 1, opacity: m.activo ? 1 : 0.5 }}>
-                  {m.nombre}
-                  {m.esEfectivo && <span className="badge" style={{ marginLeft: 8 }}>Efectivo</span>}
-                </div>
-                <label className="interruptor" style={{ padding: 0 }}>
-                  <span className="muy-tenue">{m.activo ? 'Se usa' : 'Apagada'}</span>
-                  <input type="checkbox" checked={m.activo} onChange={(e) => cambiarMedio(m, { activo: e.target.checked })} aria-label={`Usar ${m.nombre}`} />
-                </label>
-              </li>
-            ))}
-          </ul>
-          <form
-            style={{ display: 'flex', gap: 8, marginTop: 10 }}
-            onSubmit={async (e) => {
-              e.preventDefault();
-              try {
-                await api('/medios-pago', { metodo: 'POST', datos: { nombre: nuevoMedio } });
-                setNuevoMedio('');
-                cargarMedios();
-              } catch (err) {
-                setError(err.message);
-              }
-            }}
-          >
-            <input className="input" placeholder="Nueva (ej. Cuenta DNI)" maxLength={40} value={nuevoMedio} onChange={(e) => setNuevoMedio(e.target.value)} />
-            <button type="submit" className="btn" disabled={!nuevoMedio.trim()}>
-              Agregar
+        <section className="seccion">
+          <div className="lista-cabeza">
+            <h2>Formas de pago</h2>
+            <button type="button" className="btn btn--acento btn--chico2" onClick={() => setHoja({ clase: 'medio' })}>
+              <IconoMas /> Nueva
             </button>
-          </form>
+          </div>
+          <p className="muy-tenue" style={{ margin: '0 2px 12px' }}>
+            Las que aparecen al cobrar. La marcada como efectivo es la que se controla al cerrar la caja. Las que no uses, apagalas: no se borran para no perder el historial.
+          </p>
+          <div className="lista-filas">
+            {medios.map((m) => (
+              <div key={m.id} className={`fila-config${m.activo ? '' : ' fila-config--apagada'}`}>
+                <button type="button" className="fila-config__cuerpo" onClick={() => setHoja({ clase: 'medio', id: m.id })}>
+                  <span className="fila-config__texto">
+                    <strong>{m.nombre}</strong>
+                    <small>{m.esEfectivo ? 'Efectivo · se controla en la caja' : m.esCuentaCorriente ? 'Fiado · cuenta corriente' : m.pideCuenta ? 'Pregunta a qué cuenta llegó' : 'Cobro directo'}</small>
+                  </span>
+                </button>
+                <label className="interruptor interruptor--solo" aria-label={`Usar ${m.nombre}`}>
+                  <input type="checkbox" checked={m.activo} onChange={(e) => cambiarMedio(m, { activo: e.target.checked })} />
+                </label>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="seccion">
+          <div className="lista-cabeza">
+            <h2>Cuentas para transferencias</h2>
+            <button type="button" className="btn btn--acento btn--chico2" onClick={() => setHoja({ clase: 'cuenta' })}>
+              <IconoMas /> Nueva
+            </button>
+          </div>
+          <p className="muy-tenue" style={{ margin: '0 2px 12px' }}>
+            Donde te pueden transferir (Mercado Pago, bancos, Cuenta DNI…). Al cobrar se elige a cuál llegó y en la caja ves cuánto entró en cada una.
+          </p>
+          {cuentas.length === 0 ? (
+            <EstadoVacio icono={<IconoMas />} titulo="Todavía no cargaste ninguna">Tocá “Nueva” para agregar la primera.</EstadoVacio>
+          ) : (
+            <div className="lista-filas">
+              {cuentas.map((c) => (
+                <div key={c.id} className={`fila-config${c.activo ? '' : ' fila-config--apagada'}`}>
+                  <button type="button" className="fila-config__cuerpo" onClick={() => setHoja({ clase: 'cuenta', id: c.id })}>
+                    <span className="fila-config__texto">
+                      <strong>{c.nombre}</strong>
+                      <small>{c.detalle || 'Sin alias ni CBU'}</small>
+                    </span>
+                  </button>
+                  <label className="interruptor interruptor--solo" aria-label={`Usar ${c.nombre}`}>
+                    <input type="checkbox" checked={c.activo} onChange={(e) => guardarCuenta(c.id, { activo: e.target.checked })} />
+                  </label>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
       </main>
+      {hoja?.clase === 'medio' && (
+        <HojaMedio
+          medio={medios.find((m) => m.id === hoja.id)}
+          onCerrar={() => setHoja(null)}
+          onGuardar={async (cambios) => {
+            try {
+              const m = medios.find((x) => x.id === hoja.id);
+              await api(m ? `/medios-pago/${m.id}` : '/medios-pago', { metodo: m ? 'PUT' : 'POST', datos: m ? { ...cambios } : { nombre: cambios.nombre } });
+              await cargarMedios();
+              avisar(m ? 'Guardado' : 'Forma de pago agregada');
+              return true;
+            } catch (err) {
+              setError(err.message);
+              return false;
+            }
+          }}
+        />
+      )}
+      {hoja?.clase === 'cuenta' && (
+        <HojaCuenta
+          cuenta={cuentas.find((c) => c.id === hoja.id)}
+          onCerrar={() => setHoja(null)}
+          onGuardar={async (d) => {
+            const ok = await guardarCuenta(hoja.id || null, d);
+            if (ok) avisar(hoja.id ? 'Guardado' : 'Cuenta agregada');
+            return ok;
+          }}
+        />
+      )}
       {tostada}
     </>
+  );
+}
+
+function HojaMedio({ medio, onGuardar, onCerrar }) {
+  const nuevo = !medio;
+  const [nombre, setNombre] = useState(medio?.nombre || '');
+  const [pideCuenta, setPideCuenta] = useState(Boolean(medio?.pideCuenta));
+  const [guardando, setGuardando] = useState(false);
+  const fijo = medio && (medio.esEfectivo || medio.esCuentaCorriente);
+  return (
+    <Hoja titulo={nuevo ? 'Nueva forma de pago' : medio.nombre} onCerrar={onCerrar}>
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setGuardando(true);
+          const ok = await onGuardar({ nombre: nombre.trim(), pideCuenta, activo: medio?.activo });
+          setGuardando(false);
+          if (ok) onCerrar();
+        }}
+      >
+        <label className="campo">
+          <span>Nombre</span>
+          <input className="input" value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={40} placeholder="Ej. Cuenta DNI" autoFocus={nuevo} />
+        </label>
+        {medio?.esEfectivo && <p className="muy-tenue">Es el efectivo: lo que se cuenta al cerrar la caja.</p>}
+        {medio?.esCuentaCorriente && <p className="muy-tenue">Es el fiado: queda anotado en la cuenta corriente del cliente.</p>}
+        {!nuevo && !fijo && (
+          <div className="grupo-interruptores">
+            <label className="interruptor interruptor--fila">
+              <span>Preguntar a qué cuenta llegó</span>
+              <input type="checkbox" checked={pideCuenta} onChange={(e) => setPideCuenta(e.target.checked)} />
+            </label>
+          </div>
+        )}
+        <button type="submit" className="btn btn--primario btn--ancho" disabled={guardando || !nombre.trim()}>
+          {guardando ? 'Guardando…' : nuevo ? 'Agregar' : 'Guardar'}
+        </button>
+      </form>
+    </Hoja>
+  );
+}
+
+function HojaCuenta({ cuenta, onGuardar, onCerrar }) {
+  const nuevo = !cuenta;
+  const [nombre, setNombre] = useState(cuenta?.nombre || '');
+  const [detalle, setDetalle] = useState(cuenta?.detalle || '');
+  const [guardando, setGuardando] = useState(false);
+  return (
+    <Hoja titulo={nuevo ? 'Nueva cuenta' : cuenta.nombre} onCerrar={onCerrar}>
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setGuardando(true);
+          const ok = await onGuardar({ nombre: nombre.trim(), detalle: detalle.trim() });
+          setGuardando(false);
+          if (ok) onCerrar();
+        }}
+      >
+        <label className="campo">
+          <span>Nombre</span>
+          <input className="input" value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={60} placeholder="Ej. Mercado Pago Laura" autoFocus={nuevo} />
+        </label>
+        <label className="campo">
+          <span>Alias o CBU (opcional)</span>
+          <input className="input" value={detalle} onChange={(e) => setDetalle(e.target.value)} maxLength={120} />
+        </label>
+        <button type="submit" className="btn btn--primario btn--ancho" disabled={guardando || !nombre.trim()}>
+          {guardando ? 'Guardando…' : nuevo ? 'Agregar cuenta' : 'Guardar'}
+        </button>
+      </form>
+    </Hoja>
   );
 }

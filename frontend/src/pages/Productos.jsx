@@ -4,10 +4,10 @@ import { api } from '../lib/api';
 import { plata } from '../lib/formato';
 import { useCatalogo, useSesion } from '../lib/sesion';
 import { Barra } from '../components/Layout';
-import { Aviso, Chip, Hoja } from '../components/Comunes';
+import { Aviso, Chip, EstadoVacio, Hoja } from '../components/Comunes';
 import Escaner, { codigoDesdeQr } from '../components/Escaner';
 import ResumenHoy from '../components/ResumenHoy';
-import { IconoBuscar, IconoCarrito, IconoCerrar, IconoEtiqueta, IconoFiltro, IconoMas, IconoQr } from '../components/Iconos';
+import { IconoBuscar, IconoCarrito, IconoCerrar, IconoEtiqueta, IconoFiltro, IconoMas, IconoPercha, IconoQr, IconoUbicacion } from '../components/Iconos';
 
 /**
  * Inicio: buscador (por código o texto) + filtros combinables con cantidad
@@ -97,6 +97,27 @@ export default function Productos() {
         );
       });
 
+  // Todo lo que está filtrado, como etiquetas que se sacan de a una.
+  const nombres = {
+    tipos: new Map(cat.tipos.map((t) => [t.id, t.nombre])),
+    v1: new Map((a1?.valores || []).map((v) => [v.id, v.nombre])),
+    v2: new Map((a2?.valores || []).map((v) => [v.id, v.nombre])),
+    opciones: new Map(cat.caracteristicas.flatMap((c) => c.opciones.map((o) => [o.id, o.nombre]))),
+  };
+  const activos = [
+    ...CLAVES_LISTA.flatMap((k) => filtros[k].map((id) => ({ clave: k, id, texto: nombres[k]?.get(id) || '…' }))),
+    ...(filtros.conStock ? [] : [{ clave: 'conStock', texto: 'Con y sin stock' }]),
+  ];
+  const sacar = (a) => (a.clave === 'conStock' ? cambiar({ conStock: '' }) : alternar(a.clave, a.id));
+
+  const hayFiltroDeVariante = filtros.v1.length > 0 || filtros.v2.length > 0;
+  const textoStock = (m) =>
+    m.varianteBuscada
+      ? `${m.varianteBuscada.stock} de este código`
+      : hayFiltroDeVariante
+        ? `${m.stockFiltro} en lo filtrado · ${m.stockTotal} total`
+        : `${m.stockTotal} en stock`;
+
   return (
     <>
       <Barra titulo="Productos" />
@@ -104,7 +125,7 @@ export default function Productos() {
         <form
           className="buscador"
           role="search"
-          style={{ marginTop: 14 }}
+          style={{ marginTop: 16 }}
           onSubmit={(e) => {
             e.preventDefault();
             cambiar({ q: texto.trim() });
@@ -122,11 +143,11 @@ export default function Productos() {
             onChange={(e) => setTexto(e.target.value)}
           />
           {texto ? (
-            <button type="button" className="icono-btn" aria-label="Borrar búsqueda" onClick={() => { setTexto(''); cambiar({ q: '' }); }}>
+            <button key="borrar" type="button" className="icono-btn" aria-label="Borrar búsqueda" onClick={() => { setTexto(''); cambiar({ q: '' }); }}>
               <IconoCerrar />
             </button>
           ) : (
-            <button type="button" className="icono-btn" aria-label="Escanear QR" onClick={() => setEscanear(true)}>
+            <button key="qr" type="button" className="icono-btn icono-btn--qr" aria-label="Escanear QR" onClick={() => setEscanear(true)}>
               <IconoQr />
             </button>
           )}
@@ -134,82 +155,137 @@ export default function Productos() {
 
         {!buscando && <ResumenHoy slug={slug} />}
         {!buscando && (
-          <div className="accesos" style={{ marginTop: 12 }}>
+          <div className="accesos" style={{ marginTop: 10 }}>
             <Link className="acceso acceso--principal" to={`/c/${slug}/vender`}>
-              <IconoCarrito /> Vender
+              <span className="acceso__icono"><IconoCarrito /></span> Vender
             </Link>
             <Link className="acceso" to={`/c/${slug}/nuevo`}>
-              <IconoMas /> Cargar producto
+              <span className="acceso__icono"><IconoMas /></span> Cargar producto
             </Link>
             <Link className="acceso" to={`/c/${slug}/etiquetas`}>
-              <IconoEtiqueta /> Etiquetas
+              <span className="acceso__icono"><IconoEtiqueta /></span> Etiquetas
             </Link>
           </div>
         )}
 
         {/* Filtros rápidos: tipo y talle a la vista; el resto en la hoja */}
-        <div className="chips chips--fila" style={{ marginTop: 14 }}>
-          <Chip activo={cantidadFiltros > 0} onClick={() => setVerFiltros(true)}>
-            <IconoFiltro /> Filtros{cantidadFiltros > 0 ? ` · ${cantidadFiltros}` : ''}
-          </Chip>
-          {filtroRapido('tipos', cat.tipos.filter((t) => t.activo))}
+        <div className="productos-filtros">
+          <div className="chips chips--fila">
+            <Chip claseExtra="chip--filtro" activo={cantidadFiltros > 0} onClick={() => setVerFiltros(true)}>
+              <IconoFiltro /> Filtros{cantidadFiltros > 0 ? ` · ${cantidadFiltros}` : ''}
+            </Chip>
+            {filtroRapido('tipos', cat.tipos.filter((t) => t.activo))}
+          </div>
+          {a1 && (
+            <div className="chips chips--fila">
+              {filtroRapido('v1', a1.valores)}
+              {a2 && filtroRapido('v2', a2.valores, true)}
+            </div>
+          )}
         </div>
-        {a1 && (
-          <div className="chips chips--fila" style={{ marginTop: 8 }}>
-            {filtroRapido('v1', a1.valores)}
-            {a2 && filtroRapido('v2', a2.valores, true)}
+
+        {activos.length > 0 && (
+          <div className="activos" aria-label="Filtros aplicados">
+            {activos.map((a) => (
+              <button key={`${a.clave}${a.id ?? ''}`} type="button" className="activo-chip" onClick={() => sacar(a)} aria-label={`Quitar ${a.texto}`}>
+                {a.texto}
+                <IconoCerrar />
+              </button>
+            ))}
           </div>
         )}
 
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', margin: '16px 0 10px' }}>
-          <span className="tenue" aria-live="polite">
-            {datos ? `${datos.total} ${datos.total === 1 ? 'modelo' : 'modelos'}${filtros.conStock ? ' con stock' : ''}` : ' '}
+        <div className="lista-cabeza">
+          <span className="lista-cabeza__cuenta" aria-live="polite">
+            {datos ? (
+              <>
+                <strong>{datos.total}</strong> {datos.total === 1 ? 'modelo' : 'modelos'}
+                {filtros.conStock ? ' con stock' : ''}
+              </>
+            ) : (
+              ' '
+            )}
           </span>
           {buscando && (
-            <button type="button" className="btn btn--chico" onClick={limpiar}>
+            <button type="button" className="btn-texto" onClick={limpiar}>
               Limpiar
             </button>
           )}
         </div>
         {buscando && puede('cambiar_precios') && datos?.total > 0 && (
-          <button type="button" className="btn btn--chico" style={{ marginBottom: 12 }} onClick={() => setPrecios(true)}>
+          <button type="button" className="btn btn--suave btn--chico" style={{ marginBottom: 14 }} onClick={() => setPrecios(true)}>
             Cambiar el precio de {datos.total === 1 ? 'este' : `estos ${datos.total}`}
           </button>
         )}
 
         <Aviso>{error}</Aviso>
         {datos && datos.total === 0 && (
-          <div className="vacio">
-            <p>No hay productos con esa búsqueda.</p>
-            {filtros.conStock && (
-              <button type="button" className="btn" onClick={() => cambiar({ conStock: '0' })}>
-                Incluir los que no tienen stock
-              </button>
-            )}
-          </div>
+          <EstadoVacio
+            icono={<IconoBuscar />}
+            titulo="No encontramos nada"
+            accion={
+              filtros.conStock ? (
+                <button type="button" className="btn btn--primario" onClick={() => cambiar({ conStock: '0' })}>
+                  Incluir los que no tienen stock
+                </button>
+              ) : (
+                <button type="button" className="btn btn--primario" onClick={limpiar}>
+                  Limpiar la búsqueda
+                </button>
+              )
+            }
+          >
+            Probá con otro código, otro nombre o menos filtros.
+          </EstadoVacio>
         )}
 
         <div className="grilla-productos">
-          {datos?.resultados.map((m) => (
-            <Link key={m.id} className="producto" to={`/c/${slug}/m/${m.id}${m.varianteBuscada ? `?v=${m.varianteBuscada.id}` : ''}`}>
-              <div className="producto__foto">
-                {m.foto && <img src={m.foto} alt="" loading="lazy" />}
-                <span className="etiqueta-codigo codigo">{m.varianteBuscada ? m.varianteBuscada.codigo : m.codigoBase}</span>
+          {!datos &&
+            !error &&
+            Array.from({ length: 6 }, (_, i) => (
+              <div key={i} className="producto esqueleto" aria-hidden="true">
+                <div className="producto__foto"><div className="esqueleto__bloque" /></div>
+                <div className="producto__cuerpo">
+                  <div className="esqueleto__bloque" style={{ height: 14, width: '85%' }} />
+                  <div className="esqueleto__bloque" style={{ height: 14, width: '55%' }} />
+                  <div className="esqueleto__bloque" style={{ height: 20, width: '40%', marginTop: 6 }} />
+                </div>
               </div>
-              <div className="producto__cuerpo">
-                <span className="producto__nombre">{m.nombre}</span>
-                <span className="producto__precio num">{plata(m.precio)}</span>
-                <span className="muy-tenue">
-                  {m.varianteBuscada
-                    ? `${m.varianteBuscada.stock} de este código`
-                    : filtros.v1.length || filtros.v2.length
-                      ? `${m.stockFiltro} en lo filtrado · ${m.stockTotal} total`
-                      : `${m.stockTotal} en stock`}
-                  {m.ubicacion ? ` · ${m.ubicacion}` : ''}
-                </span>
-              </div>
-            </Link>
-          ))}
+            ))}
+          {datos?.resultados.map((m) => {
+            const stock = m.varianteBuscada ? m.varianteBuscada.stock : m.stockTotal;
+            const estado = stock <= 0 ? { tono: 'error', texto: 'Sin stock' } : stock <= 2 ? { tono: 'alerta', texto: `Quedan ${stock}` } : null;
+            return (
+              <Link
+                key={m.id}
+                className={`producto${stock <= 0 ? ' producto--agotado' : ''}`}
+                to={`/c/${slug}/m/${m.id}${m.varianteBuscada ? `?v=${m.varianteBuscada.id}` : ''}`}
+              >
+                <div className="producto__foto">
+                  {m.foto ? (
+                    <img src={m.foto} alt="" loading="lazy" />
+                  ) : (
+                    <span className="producto__sinfoto"><IconoPercha /></span>
+                  )}
+                  <span className="etiqueta-codigo codigo">{m.varianteBuscada ? m.varianteBuscada.codigo : m.codigoBase}</span>
+                  {estado && <span className={`producto__estado producto__estado--${estado.tono}`}>{estado.texto}</span>}
+                </div>
+                <div className="producto__cuerpo">
+                  <span className="producto__nombre">{m.nombre}</span>
+                  <span className="producto__precio num">{plata(m.precio)}</span>
+                  <span className="producto__meta">
+                    <span className="num">{textoStock(m)}</span>
+                    {m.ubicacion && (
+                      <span className="producto__ubic">
+                        <IconoUbicacion />
+                        {m.ubicacion}
+                      </span>
+                    )}
+                  </span>
+                </div>
+              </Link>
+            );
+          })}
         </div>
       </main>
 
@@ -230,8 +306,8 @@ export default function Productos() {
               Incluir sin stock
             </Chip>
           </GrupoFiltro>
-          <div className="botonera" style={{ marginTop: 18 }}>
-            <button type="button" className="btn" onClick={limpiar}>
+          <div className="botonera hoja__pie">
+            <button type="button" className="btn" onClick={limpiar} disabled={!buscando}>
               Limpiar todo
             </button>
             <button type="button" className="btn btn--primario" onClick={() => setVerFiltros(false)}>
@@ -260,8 +336,8 @@ export default function Productos() {
 
 function GrupoFiltro({ titulo, ayuda, children }) {
   return (
-    <section style={{ marginBottom: 16 }}>
-      <h3 style={{ fontSize: '0.9rem', marginBottom: 8 }}>
+    <section className="grupo-filtro">
+      <h3>
         {titulo} {ayuda && <span className="muy-tenue">· {ayuda}</span>}
       </h3>
       <div className="chips">{children}</div>

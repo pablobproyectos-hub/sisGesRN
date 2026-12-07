@@ -20,7 +20,10 @@ async function crearComercio({ nombre, slug, rubro, atributo1Nombre = null, atri
       { transaction }
     );
     await MedioPago.bulkCreate(
-      MEDIOS_INICIALES.map(([nombreMedio, esEfectivo], orden) => ({ comercioId: comercio.id, nombre: nombreMedio, esEfectivo, orden })),
+      [
+        ...MEDIOS_INICIALES.map(([nombreMedio, esEfectivo], orden) => ({ comercioId: comercio.id, nombre: nombreMedio, esEfectivo, orden, pideCuenta: nombreMedio === 'Transferencia' })),
+        { comercioId: comercio.id, nombre: 'Cuenta corriente', esEfectivo: false, esCuentaCorriente: true, orden: MEDIOS_INICIALES.length },
+      ],
       { transaction }
     );
     return { comercio, rol, usuario };
@@ -44,7 +47,7 @@ function datosPublicos(c) {
 
 async function datos(comercioId) {
   const c = await Comercio.findByPk(comercioId);
-  return { ...datosPublicos(c), zonaHoraria: c.zonaHoraria };
+  return { ...datosPublicos(c), zonaHoraria: c.zonaHoraria, plazoCuentaDias: c.plazoCuentaDias };
 }
 
 async function guardarDatos(comercioId, entrada = {}) {
@@ -56,6 +59,11 @@ async function guardarDatos(comercioId, entrada = {}) {
     campos[campo] = v || null;
   }
   if ('nombre' in campos && !campos.nombre) throw AppError.badRequest('El nombre del comercio no puede quedar vacío');
+  if (entrada.plazoCuentaDias !== undefined) {
+    const dias = Number(entrada.plazoCuentaDias);
+    if (!Number.isInteger(dias) || dias < 1 || dias > 365) throw AppError.badRequest('El plazo tiene que ser de 1 a 365 días');
+    campos.plazoCuentaDias = dias;
+  }
   if (campos.whatsapp) campos.whatsapp = campos.whatsapp.replace(/[^\d+]/g, '') || null;
   if (campos.instagram) {
     campos.instagram = campos.instagram.replace(/^@/, '').replace(/^https?:\/\/(www\.)?instagram\.com\//, '').replace(/[/?#].*$/, '') || null;

@@ -22,6 +22,7 @@ const Comercio = definir('Comercio', 'comercios', {
   direccion: DataTypes.STRING,
   horario: DataTypes.STRING,
   presentacion: DataTypes.TEXT,
+  plazoCuentaDias: { type: DataTypes.INTEGER, defaultValue: 30 },
 });
 
 const ComercioFuncionalidad = definir('ComercioFuncionalidad', 'comercio_funcionalidades', {
@@ -132,9 +133,11 @@ const Venta = definir('Venta', 'ventas', {
   estado: { type: DataTypes.STRING, defaultValue: 'confirmada' },
   subtotal: DataTypes.DECIMAL(12, 2),
   descuento: { type: DataTypes.DECIMAL(12, 2), defaultValue: 0 },
+  recargo: { type: DataTypes.DECIMAL(12, 2), defaultValue: 0 },
   total: DataTypes.DECIMAL(12, 2),
   nota: DataTypes.STRING,
   cajaId: DataTypes.INTEGER,
+  clienteId: DataTypes.INTEGER,
   anuladaEn: DataTypes.DATE,
   anuladaPorId: DataTypes.INTEGER,
   motivoAnulacion: DataTypes.STRING,
@@ -155,14 +158,52 @@ const VentaPago = definir('VentaPago', 'venta_pagos', {
   ventaId: DataTypes.INTEGER,
   medioPagoId: DataTypes.INTEGER,
   monto: DataTypes.DECIMAL(12, 2),
+  cuentaDestinoId: DataTypes.INTEGER,
 });
 
 const MedioPago = definir('MedioPago', 'medios_pago', {
   comercioId: DataTypes.UUID,
   nombre: DataTypes.STRING,
   esEfectivo: { type: DataTypes.BOOLEAN, defaultValue: false },
+  pideCuenta: { type: DataTypes.BOOLEAN, defaultValue: false },
+  esCuentaCorriente: { type: DataTypes.BOOLEAN, defaultValue: false },
   orden: { type: DataTypes.INTEGER, defaultValue: 0 },
   activo: { type: DataTypes.BOOLEAN, defaultValue: true },
+});
+
+const CuentaDestino = definir('CuentaDestino', 'cuentas_destino', {
+  comercioId: DataTypes.UUID,
+  nombre: DataTypes.STRING,
+  detalle: DataTypes.STRING,
+  orden: { type: DataTypes.INTEGER, defaultValue: 0 },
+  activo: { type: DataTypes.BOOLEAN, defaultValue: true },
+});
+
+const Cliente = definir('Cliente', 'clientes', {
+  comercioId: DataTypes.UUID,
+  nombre: DataTypes.STRING,
+  telefono: DataTypes.STRING,
+  dni: DataTypes.STRING,
+  notas: DataTypes.STRING,
+  activo: { type: DataTypes.BOOLEAN, defaultValue: true },
+});
+
+const MovimientoCliente = definir('MovimientoCliente', 'movimientos_cliente', {
+  comercioId: DataTypes.UUID,
+  clienteId: DataTypes.INTEGER,
+  tipo: DataTypes.STRING,
+  monto: DataTypes.DECIMAL(12, 2),
+  concepto: DataTypes.STRING,
+  fecha: { type: DataTypes.DATE, defaultValue: DataTypes.NOW },
+  ventaId: DataTypes.INTEGER,
+  movimientoDineroId: DataTypes.INTEGER,
+  usuarioId: DataTypes.INTEGER,
+  prenda: DataTypes.STRING,
+  descripcion: DataTypes.STRING,
+  color: DataTypes.STRING,
+  formaPago: DataTypes.STRING,
+  importe: DataTypes.DECIMAL(12, 2),
+  pagoMomento: DataTypes.DECIMAL(12, 2),
 });
 
 const Caja = definir('Caja', 'cajas', {
@@ -177,6 +218,9 @@ const Caja = definir('Caja', 'cajas', {
   diferencia: DataTypes.DECIMAL(12, 2),
   resumen: DataTypes.JSONB,
   notas: DataTypes.STRING,
+  retirado: DataTypes.DECIMAL(12, 2),
+  queda: DataTypes.DECIMAL(12, 2),
+  automatica: { type: DataTypes.BOOLEAN, defaultValue: false },
 });
 
 const MovimientoDinero = definir('MovimientoDinero', 'movimientos_dinero', {
@@ -189,6 +233,7 @@ const MovimientoDinero = definir('MovimientoDinero', 'movimientos_dinero', {
   usuarioId: DataTypes.INTEGER,
   compraId: DataTypes.INTEGER,
   ventaId: DataTypes.INTEGER,
+  cuentaDestinoId: DataTypes.INTEGER,
 });
 
 const Proveedor = definir('Proveedor', 'proveedores', {
@@ -272,6 +317,8 @@ Compra.hasMany(CompraItem, { foreignKey: 'compraId', as: 'items' });
 Compra.belongsTo(Proveedor, { foreignKey: 'proveedorId', as: 'proveedor' });
 MovimientoStock.belongsTo(Usuario, { foreignKey: 'usuarioId', as: 'usuario' });
 MovimientoStock.belongsTo(Variante, { foreignKey: 'varianteId', as: 'variante' });
+MovimientoCliente.belongsTo(Usuario, { foreignKey: 'usuarioId', as: 'usuario' });
+MovimientoCliente.belongsTo(Cliente, { foreignKey: 'clienteId', as: 'cliente' });
 
 module.exports = {
   sequelize,
@@ -293,6 +340,9 @@ module.exports = {
   MovimientoStock,
   VentaPago,
   MedioPago,
+  CuentaDestino,
+  Cliente,
+  MovimientoCliente,
   Caja,
   MovimientoDinero,
   Proveedor,

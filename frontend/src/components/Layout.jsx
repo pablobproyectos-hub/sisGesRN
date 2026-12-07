@@ -28,6 +28,7 @@ export function Barra({ titulo, atras, acciones }) {
 export default function Layout() {
   const { slug } = useParams();
   const { cantidadTotal } = useCarrito();
+  const { sesion } = useSesion();
   const base = `/c/${slug}`;
   const items = [
     { a: base, texto: 'Productos', icono: <IconoPercha />, exacto: true },
@@ -40,6 +41,10 @@ export default function Layout() {
     <div className="app">
       <Outlet />
       <nav className="nav" aria-label="Principal">
+        <div className="nav__marca" aria-hidden="true">
+          <span className="nav__logo">{(sesion?.comercio.nombre || 'R').trim().charAt(0).toUpperCase()}</span>
+          <span className="nav__nombre">{sesion?.comercio.nombre}</span>
+        </div>
         <div className="nav__fila">
           {items.map((i) => (
             <NavLink key={i.a} to={i.a} end={i.exacto} className={({ isActive }) => (isActive ? 'activo' : undefined)}>

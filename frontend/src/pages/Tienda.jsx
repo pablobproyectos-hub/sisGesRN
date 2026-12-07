@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { plata } from '../lib/formato';
-import { Chip } from '../components/Comunes';
+import { Chip, EstadoVacio } from '../components/Comunes';
 import Carrusel from '../components/Carrusel';
 import { IconoAtras, IconoBuscar } from '../components/Iconos';
 
@@ -138,7 +138,7 @@ export function Tienda() {
             </Link>
           ))}
         </div>
-        {datos && datos.total === 0 && <div className="vacio">No hay productos con esa búsqueda.</div>}
+        {datos && datos.total === 0 && <EstadoVacio icono={<IconoBuscar />} titulo="No encontramos nada">Probá con otra palabra o quitá algún filtro.</EstadoVacio>}
         <PieTienda comercio={c} />
       </main>
       {c.whatsapp && (
@@ -179,12 +179,17 @@ export function ProductoTienda() {
       <Encabezado comercio={c} slug={slug} atras />
       <main className="contenido" style={{ paddingTop: 14, paddingBottom: 40 }}>
         {errorP && (
-          <div className="vacio">
-            <p>{errorP}</p>
-            <Link className="btn" to={`/t/${slug}`}>
-              Ver el catálogo
-            </Link>
-          </div>
+          <EstadoVacio
+            icono={<IconoBuscar />}
+            titulo="Producto no disponible"
+            accion={
+              <Link className="btn btn--primario" to={`/t/${slug}`}>
+                Ver el catálogo
+              </Link>
+            }
+          >
+            {errorP}
+          </EstadoVacio>
         )}
         {!p && !errorP && <div className="cargando">Cargando…</div>}
         {p && (

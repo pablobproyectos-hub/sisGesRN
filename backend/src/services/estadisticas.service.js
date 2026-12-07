@@ -39,7 +39,7 @@ async function calcular(comercioId, desde, hasta, { puedeVerCostos = false, comp
     AND v."createdAt" >= (CAST(:desde AS date)::timestamp AT TIME ZONE :tz)
     AND v."createdAt" <  ((CAST(:hasta AS date) + 1)::timestamp AT TIME ZONE :tz)`;
   // Importe real de cada renglón (con el descuento de la venta repartido).
-  const neto = `vi.subtotal * CASE WHEN vi.cantidad > 0 AND v.subtotal > 0 THEN 1 - v.descuento / v.subtotal ELSE 1 END`;
+  const neto = `vi.subtotal * CASE WHEN vi.cantidad > 0 AND v.subtotal > 0 THEN 1 - (v.descuento - v.recargo) / v.subtotal ELSE 1 END`;
 
   // Resumen de un período (se usa para el elegido y para el anterior, para comparar).
   const resumenDe = async (d, h) => {

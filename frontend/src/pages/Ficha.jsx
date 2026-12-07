@@ -9,7 +9,7 @@ import { Aviso, BadgeStock, Hoja, Paso, useTostada } from '../components/Comunes
 import Carrusel from '../components/Carrusel';
 import GrillaStock from '../components/GrillaStock';
 import GrillaCarga, { grillaAPedido } from '../components/GrillaCarga';
-import { IconoCaja, IconoCarrito, IconoCopiar, IconoEditar, IconoEtiqueta, IconoHistorial, IconoUbicacion } from '../components/Iconos';
+import { IconoCaja, IconoCarrito, IconoCheck, IconoCopiar, IconoEditar, IconoEtiqueta, IconoHistorial, IconoUbicacion } from '../components/Iconos';
 
 export default function Ficha() {
   const { slug, id } = useParams();
@@ -69,11 +69,17 @@ export default function Ficha() {
           )
         }
       />
-      <main className="contenido" style={{ paddingTop: 14 }}>
+      <main className="contenido" style={{ paddingTop: 16 }}>
         {params.get('nuevo') && (
-          <div className="aviso aviso--ok" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <span style={{ flex: 1 }}>
-              Producto cargado con el número <strong className="codigo">{ficha.codigoBase}</strong>.
+          <div className="exito" role="status" style={{ alignItems: 'center', flexWrap: 'wrap' }}>
+            <span className="exito__icono">
+              <IconoCheck />
+            </span>
+            <span className="exito__texto" style={{ flex: 1, padding: 0 }}>
+              <strong>Producto cargado</strong>
+              <span>
+                Quedó con el número <span className="codigo">{ficha.codigoBase}</span>.
+              </span>
             </span>
             <Link className="btn btn--chico" to={`/c/${slug}/etiquetas?modelo=${ficha.id}`}>
               Imprimir etiquetas
@@ -85,17 +91,24 @@ export default function Ficha() {
           <Carrusel urls={ficha.fotos.map((f) => f.url)} alt={ficha.nombre} />
 
           <div className="ficha-info">
-            <span className="codigo muy-tenue">
-              Modelo {ficha.codigoBase} · {ficha.tipo.nombre}
-            </span>
-            <h1 style={{ marginTop: 2 }}>{ficha.nombre}</h1>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, marginTop: 6, flexWrap: 'wrap' }}>
+            <div className="ficha-eyebrow">
+              <span className="pildora codigo">{ficha.codigoBase}</span>
+              {ficha.tipo.nombre}
+            </div>
+            <h1 className="ficha-titulo">{ficha.nombre}</h1>
+            <div className="ficha-precio">
               <span className="precio-grande num">{plata(ficha.precio)}</span>
               <BadgeStock stock={ficha.stockTotal} />
             </div>
             {ficha.costo > 0 && ficha.precio > 0 && (
-              <p className="muy-tenue" style={{ margin: '4px 0 0' }}>
-                Costo {plata(ficha.costo)} · ganás {plata(ficha.precio - ficha.costo)} por prenda ({Math.round(((ficha.precio - ficha.costo) / ficha.precio) * 100)} % del precio)
+              <p className="ficha-margen">
+                <span>
+                  Costo <strong className="num">{plata(ficha.costo)}</strong>
+                </span>
+                <span>
+                  Ganás <strong className="num">{plata(ficha.precio - ficha.costo)}</strong> por prenda
+                </span>
+                <span className="badge badge--ok num">{Math.round(((ficha.precio - ficha.costo) / ficha.precio) * 100)} %</span>
               </p>
             )}
             {ficha.ubicacion && (
@@ -107,35 +120,38 @@ export default function Ficha() {
         </div>
 
         <section className="seccion tarjeta">
-          <h2>Stock</h2>
-          <p className="muy-tenue" style={{ margin: '2px 0 8px' }}>
+          <div className="tarjeta__cabeza">
+            <h2 className="rotulo-seccion">Stock</h2>
+            <span className="muy-tenue num">{ficha.stockTotal} en total</span>
+          </div>
+          <p className="muy-tenue" style={{ margin: '0 0 10px' }}>
             Tocá una casilla para vender, corregir o ver su código.
           </p>
           <GrillaStock variantes={ficha.variantes} onTocar={setVariante} marcada={marcada} />
         </section>
 
-        <div className="botonera seccion">
+        <div className="accesos accesos--2 seccion">
           {puede('ajustar_stock') && (
-            <button type="button" className="btn" onClick={() => setHoja('cargar')}>
-              <IconoCaja /> Cargar mercadería
+            <button type="button" className="acceso acceso--fila" onClick={() => setHoja('cargar')}>
+              <span className="acceso__icono"><IconoCaja /></span> Cargar mercadería
             </button>
           )}
-          <Link className="btn" to={`/c/${slug}/etiquetas?modelo=${ficha.id}`}>
-            <IconoEtiqueta /> Etiquetas
+          <Link className="acceso acceso--fila" to={`/c/${slug}/etiquetas?modelo=${ficha.id}`}>
+            <span className="acceso__icono"><IconoEtiqueta /></span> Etiquetas
           </Link>
           {puede('editar_productos') && (
-            <button type="button" className="btn" onClick={duplicar}>
-              <IconoCopiar /> Duplicar
+            <button type="button" className="acceso acceso--fila" onClick={duplicar}>
+              <span className="acceso__icono"><IconoCopiar /></span> Duplicar
             </button>
           )}
-          <button type="button" className="btn" onClick={() => setHoja('historial')}>
-            <IconoHistorial /> Movimientos
+          <button type="button" className="acceso acceso--fila" onClick={() => setHoja('historial')}>
+            <span className="acceso__icono"><IconoHistorial /></span> Movimientos
           </button>
         </div>
 
         {(grupos.size > 0 || ficha.costo !== undefined || ficha.notas) && (
           <section className="seccion tarjeta">
-            <h2 style={{ marginBottom: 10 }}>Detalles</h2>
+            <h2 className="rotulo-seccion" style={{ marginLeft: 0 }}>Detalles</h2>
             <dl className="datos">
               {[...grupos].map(([c, ops]) => (
                 <div key={c} style={{ display: 'contents' }}>
@@ -227,7 +243,7 @@ function HojaVariante({ v, titulo, puedeAjustar, puedeVender, onVender, onCerrar
       </Link>
       {puedeAjustar && (
         <div className="tarjeta" style={{ marginTop: 16 }}>
-          <h3 style={{ fontSize: '0.95rem', marginBottom: 4 }}>Corregir stock</h3>
+          <h3 style={{ fontSize: '1rem', marginBottom: 4 }}>Corregir stock</h3>
           <p className="muy-tenue" style={{ marginTop: 0 }}>
             Poné cuántas hay realmente. Queda registrado como ajuste.
           </p>
