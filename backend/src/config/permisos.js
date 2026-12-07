@@ -24,6 +24,7 @@ const PERMISOS = [
   { clave: 'ver_estadisticas', nombre: 'Ver estadísticas y cierres' },
   { clave: 'configurar_comercio', nombre: 'Datos del comercio, formas de pago y cuentas' },
   { clave: 'configurar_catalogo', nombre: 'Configurar tipos, características, talles y colores' },
+  { clave: 'gestionar_usuarios', nombre: 'Crear usuarios, cambiar sus claves y definir qué puede hacer cada rol' },
 ];
 
 const CLAVES_PERMISOS = PERMISOS.map((p) => p.clave);

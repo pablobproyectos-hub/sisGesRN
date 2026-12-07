@@ -87,9 +87,9 @@ export function Paso({ valor, onCambiar, min = 0, max = 9999, etiqueta }) {
   );
 }
 
-export function Chip({ activo, onClick, children, cuenta, disabled, muestra }) {
+export function Chip({ activo, onClick, children, cuenta, disabled, muestra, claseExtra }) {
   return (
-    <button type="button" className="chip" aria-pressed={Boolean(activo)} onClick={onClick} disabled={disabled}>
+    <button type="button" className={`chip${claseExtra ? ` ${claseExtra}` : ''}`} aria-pressed={Boolean(activo)} onClick={onClick} disabled={disabled}>
       {muestra && <span className="muestra" style={{ background: muestra }} />}
       {children}
       {cuenta !== undefined && <span className="chip__cuenta">{cuenta}</span>}
@@ -102,6 +102,18 @@ export function Aviso({ tipo = 'error', children }) {
   return (
     <div className={`aviso aviso--${tipo}`} role={tipo === 'error' ? 'alert' : 'status'}>
       {children}
+    </div>
+  );
+}
+
+/** Estado vacío: ícono, título, texto corto y (opcional) una acción. */
+export function EstadoVacio({ icono, titulo, children, accion }) {
+  return (
+    <div className="vacio vacio--ilustrado">
+      <span className="vacio__icono">{icono}</span>
+      <h2 className="vacio__titulo">{titulo}</h2>
+      {children && <p className="vacio__texto">{children}</p>}
+      {accion}
     </div>
   );
 }

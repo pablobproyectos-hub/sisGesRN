@@ -30,7 +30,7 @@ export default function Caja() {
   return (
     <>
       <Barra titulo="Caja" atras={`/c/${slug}/mas`} />
-      <main className="contenido" style={{ paddingTop: 14 }}>
+      <main className="contenido contenido--columnas" style={{ paddingTop: 14 }}>
         <Aviso>{error}</Aviso>
         {cerrada && (
           <div className={`aviso ${cerrada.diferencia === null || cerrada.diferencia === 0 ? 'aviso--ok' : 'aviso--info'}`}>

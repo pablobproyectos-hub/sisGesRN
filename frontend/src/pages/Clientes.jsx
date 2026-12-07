@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { fechaISO, plata } from '../lib/formato';
 import { useSesion } from '../lib/sesion';
@@ -206,6 +206,14 @@ export function FichaCliente() {
                     <dd>{c.dni}</dd>
                   </>
                 )}
+                {c.saldo > 0.009 && c.venceEl && (
+                  <>
+                    <dt>{c.vencida ? 'Venció' : 'Vence'}</dt>
+                    <dd className={c.vencida ? 'texto-error' : ''}>
+                      {fecha(c.venceEl)} ({c.plazoDias} días){c.vencida ? ' · pasado de plazo' : ''}
+                    </dd>
+                  </>
+                )}
                 <dt>Compró a cuenta</dt>
                 <dd className="num">{plata(c.totalComprado)}</dd>
                 <dt>Pagó en total</dt>
@@ -219,6 +227,12 @@ export function FichaCliente() {
             <div className="botonera seccion">
               <button type="button" className="btn btn--acento btn--grande" style={{ flexBasis: '100%' }} onClick={() => setHoja('pago')}>
                 Registrar pago
+              </button>
+              <Link className="btn" to={`/c/${slug}/clientes/${id}/estado`}>
+                Estado de cuenta
+              </Link>
+              <button type="button" className="btn" onClick={() => setHoja('prenda')}>
+                Cargar prenda
               </button>
               <button type="button" className="btn" onClick={() => setHoja('ajuste')}>
                 Ajuste a mano
@@ -275,6 +289,16 @@ export function FichaCliente() {
             setC(await api(`/clientes/${id}/pagos`, { metodo: 'POST', datos: d }));
             setHoja(null);
             avisar('Pago registrado (entró en la caja)');
+          }}
+        />
+      )}
+      {hoja === 'prenda' && (
+        <HojaPrenda
+          onCerrar={() => setHoja(null)}
+          onGuardar={async (d) => {
+            setC(await api(`/clientes/${id}/prendas`, { metodo: 'POST', datos: d }));
+            setHoja(null);
+            avisar('Prenda cargada');
           }}
         />
       )}
@@ -393,6 +417,81 @@ function HojaPago({ cliente, onCerrar, onGuardar }) {
         <Aviso>{error}</Aviso>
         <button type="submit" className="btn btn--acento btn--ancho btn--grande" disabled={!(Number(monto) > 0) || !medio || (pideCuenta && !cuenta) || guardando}>
           {guardando ? 'Guardando…' : pideCuenta && !cuenta ? 'Elegí a qué cuenta llegó' : `Registrar pago de ${plata(Number(monto) || 0)}`}
+        </button>
+      </form>
+    </Hoja>
+  );
+}
+
+function HojaPrenda({ onCerrar, onGuardar }) {
+  const [medios, setMedios] = useState([]);
+  const [cuentas, setCuentas] = useState([]);
+  const [d, setD] = useState({ fecha: fechaISO(), prenda: '', descripcion: '', color: '', importe: '', pago: '' });
+  const [medio, setMedio] = useState(null);
+  const [cuenta, setCuenta] = useState(null);
+  const { guardando, error, enviar } = useEnvio(onGuardar);
+  useEffect(() => {
+    api('/medios-pago').then((m) => {
+      const reales = m.filter((x) => !x.esCuentaCorriente);
+      setMedios(reales);
+      setMedio((reales.find((x) => x.esEfectivo) || reales[0])?.id ?? null);
+    });
+    api('/cuentas-destino').then(setCuentas).catch(() => {});
+  }, []);
+  const importe = Number(d.importe) || 0;
+  const pago = Number(d.pago) || 0;
+  const esHoy = d.fecha === fechaISO();
+  const elegido = medios.find((m) => m.id === medio);
+  const pideCuenta = Boolean(pago > 0 && esHoy && elegido?.pideCuenta && cuentas.length);
+  const campo = (clave, etiqueta, props = {}) => (
+    <label className="campo">
+      <span>{etiqueta}</span>
+      <input className="input" value={d[clave]} onChange={(e) => setD({ ...d, [clave]: e.target.value })} {...props} />
+    </label>
+  );
+  return (
+    <Hoja titulo="Cargar prenda" onCerrar={onCerrar} bloqueada={guardando}>
+      <form onSubmit={(e) => enviar(e, { ...d, importe, pago: pago || undefined, medioPagoId: pago > 0 ? medio : undefined, cuentaDestinoId: pideCuenta ? cuenta : undefined })}>
+        {campo('fecha', 'Fecha', { type: 'date', max: fechaISO(), required: true })}
+        {campo('prenda', 'Prenda', { maxLength: 80, required: true, autoFocus: true, placeholder: 'Ej.: Campera' })}
+        {campo('descripcion', 'Descripción (opcional)', { maxLength: 160, placeholder: 'Ej.: cuero, talle L' })}
+        {campo('color', 'Color (opcional)', { maxLength: 40 })}
+        {campo('importe', 'Importe total', { type: 'number', inputMode: 'decimal', min: '0', step: 'any', className: 'input input--precio num', placeholder: '$ 0', required: true })}
+        {campo('pago', 'Pagó en el momento (opcional)', { type: 'number', inputMode: 'decimal', min: '0', step: 'any', className: 'input num', placeholder: '$ 0' })}
+        {pago > 0 && (
+          <div className="campo">
+            <span>¿Con qué pagó?</span>
+            <div className="chips">
+              {medios.map((m) => (
+                <Chip key={m.id} activo={medio === m.id} onClick={() => setMedio(m.id)}>
+                  {m.nombre}
+                </Chip>
+              ))}
+            </div>
+          </div>
+        )}
+        {pideCuenta && (
+          <div className="campo">
+            <span>¿A qué cuenta llegó?</span>
+            <div className="chips">
+              {cuentas.map((c) => (
+                <Chip key={c.id} activo={cuenta === c.id} onClick={() => setCuenta(c.id)}>
+                  {c.nombre}
+                </Chip>
+              ))}
+            </div>
+          </div>
+        )}
+        {importe > 0 && (
+          <p className="muy-tenue" style={{ marginTop: -6 }}>
+            {pago > importe
+              ? 'El pago no puede ser mayor que el importe.'
+              : `Queda debiendo ${plata(importe - pago)}. ${pago > 0 ? (esHoy ? 'Lo que pagó entra en la caja de hoy.' : 'Como la fecha es anterior, no se toca la caja.') : ''}`}
+          </p>
+        )}
+        <Aviso>{error}</Aviso>
+        <button type="submit" className="btn btn--primario btn--ancho btn--grande" disabled={!d.prenda.trim() || !(importe > 0) || pago > importe || (pago > 0 && !medio) || (pideCuenta && !cuenta) || guardando}>
+          {guardando ? 'Guardando…' : 'Cargar prenda'}
         </button>
       </form>
     </Hoja>

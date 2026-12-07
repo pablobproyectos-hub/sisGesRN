@@ -37,8 +37,11 @@ frontend/   App web instalable (React + Vite), pensada primero para celular
 - Panel `/admin` del dueño del sistema: alta de comercios, activar módulos.
 - Configuración de tipos, características, talles y colores.
 
-Pendiente: compra online, factura electrónica (ARCA), fiado/señas, pantallas de
-usuarios y permisos (el modelo de datos y los controles ya están).
+- Usuarios y permisos (Más → Usuarios y permisos): alta de personas con email y
+  contraseña, roles con permisos a elección y tope de descuento, baja que corta la
+  sesión al instante. Siempre queda al menos un administrador activo.
+
+Pendiente: compra online, factura electrónica (ARCA), fiado/señas.
 
 ## Cómo correrlo
 

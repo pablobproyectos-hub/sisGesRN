@@ -8,10 +8,10 @@ import { IconoBuscar, IconoCerrar } from './Iconos';
  * Buscador de clientes para anotar una venta en la cuenta corriente.
  * Si no existe, se da de alta ahí mismo (nombre y, si lo tienen, teléfono y DNI).
  */
-export default function ElegirCliente({ cliente, onElegir }) {
+export default function ElegirCliente({ cliente, onElegir, iniciarNuevo = false }) {
   const [texto, setTexto] = useState('');
   const [resultados, setResultados] = useState(null);
-  const [nuevo, setNuevo] = useState(null); // { nombre, telefono, dni }
+  const [nuevo, setNuevo] = useState(iniciarNuevo ? { nombre: '', telefono: '', dni: '' } : null); // { nombre, telefono, dni }
   const [error, setError] = useState(null);
   const [guardando, setGuardando] = useState(false);
 

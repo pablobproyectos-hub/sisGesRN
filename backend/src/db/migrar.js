@@ -6,6 +6,9 @@ const migraciones = [
   { name: '0001-esquema-inicial', ...require('./migraciones/0001-esquema-inicial') },
   { name: '0002-pagos-caja-compras-cierres', ...require('./migraciones/0002-pagos-caja-compras-cierres') },
   { name: '0003-clientes-cuentas-caja-automatica', ...require('./migraciones/0003-clientes-cuentas-caja-automatica') },
+  { name: '0004-plazo-cuenta-corriente', ...require('./migraciones/0004-plazo-cuenta-corriente') },
+  { name: '0005-prendas-a-mano', ...require('./migraciones/0005-prendas-a-mano') },
+  { name: '0006-recargo-en-ventas', ...require('./migraciones/0006-recargo-en-ventas') },
 ];
 
 const umzug = new Umzug({

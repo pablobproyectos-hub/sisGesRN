@@ -267,3 +267,107 @@ describe('clientes y cuenta corriente', () => {
     expect((await post(`/clientes/${laura.id}/pagos`, { monto: 100, medioPagoId: medio('Efectivo').id }, token)).status).toBe(403);
   });
 });
+
+describe('estado de cuenta (modelo del Excel)', () => {
+  const cc = () => medio('Cuenta corriente').id;
+  test('una fila por prenda, pago en el momento y saldo corrido', async () => {
+    const cli = (await post('/clientes', { nombre: 'Rosa Estado' })).body;
+    // 3 prendas de $10000 = $30000 · paga $12000 en efectivo y el resto queda en la cuenta.
+    const venta = await post('/ventas', {
+      items: [item(0, 2), item(1, 1)],
+      clienteId: cli.id,
+      pagos: [{ medioPagoId: medio('Efectivo').id, monto: 12000 }, { medioPagoId: cc(), monto: 18000 }],
+    });
+    expect(venta.status).toBe(201);
+    await post(`/clientes/${cli.id}/pagos`, { monto: 8000, medioPagoId: medio('Efectivo').id });
+
+    const res = await get(`/clientes/${cli.id}/estado-cuenta`);
+    expect(res.status).toBe(200);
+    const { filas } = res.body;
+    expect(filas).toHaveLength(3);
+    expect(filas[0]).toMatchObject({ importe: 20000, pago: 0, saldo: 20000 });
+    expect(filas[0].color).toBeTruthy();
+    expect(filas[1]).toMatchObject({ importe: 10000, pago: 12000, saldo: 18000, formaPago: 'Efectivo + Cuenta corriente' });
+    expect(filas[2]).toMatchObject({ prenda: 'Pago', importe: 0, pago: 8000, saldo: 10000 });
+    expect(res.body).toMatchObject({ saldo: 10000, totalImporte: 30000, totalPagado: 20000, plazoDias: 30, vencida: false });
+    expect(res.body.comercio.nombre).toBeTruthy();
+    expect((await get(`/clientes/${cli.id}/estado-cuenta`, B.token)).status).toBe(404);
+  });
+
+  test('vence a los 30 días: lo que se paga cubre primero la deuda más vieja', async () => {
+    const cli = (await post('/clientes', { nombre: 'Vieja Deuda' })).body;
+    const antes = (d) => new Date(Date.now() - d * 86400000).toISOString().slice(0, 10);
+    await post(`/clientes/${cli.id}/ajustes`, { monto: 5000, concepto: 'Vieja', fecha: antes(40) });
+    await post(`/clientes/${cli.id}/ajustes`, { monto: 7000, concepto: 'Nueva', fecha: antes(5) });
+    let f = (await get(`/clientes/${cli.id}`)).body;
+    expect(f).toMatchObject({ saldo: 12000, vencida: true });
+    // Paga la vieja: queda solo la reciente, que todavía no venció.
+    await post(`/clientes/${cli.id}/pagos`, { monto: 5000, medioPagoId: medio('Efectivo').id });
+    f = (await get(`/clientes/${cli.id}`)).body;
+    expect(f).toMatchObject({ saldo: 7000, vencida: false });
+  });
+
+  test('el plazo se configura por comercio', async () => {
+    const put = (body) => request(app).put('/api/comercio').set(auth(A.token)).send(body);
+    expect((await put({ plazoCuentaDias: 0 })).status).toBe(400);
+    const res = await put({ plazoCuentaDias: 15 });
+    expect(res.status).toBe(200);
+    expect(res.body.plazoCuentaDias).toBe(15);
+    expect((await get('/comercio')).body.plazoCuentaDias).toBe(15);
+    await put({ plazoCuentaDias: 30 });
+  });
+
+  test('prendas cargadas a mano: de hoy entran a la caja, las viejas no', async () => {
+    const cli = (await post('/clientes', { nombre: 'Carga Manual' })).body;
+    const url = `/clientes/${cli.id}/prendas`;
+    const antes = (d) => new Date(Date.now() - d * 86400000).toISOString().slice(0, 10);
+    // Validaciones.
+    expect((await post(url, { importe: 100 })).status).toBe(400);
+    expect((await post(url, { prenda: 'Jean', importe: 0 })).status).toBe(400);
+    expect((await post(url, { prenda: 'Jean', importe: 100, pago: 200, medioPagoId: medio('Efectivo').id })).status).toBe(400);
+    expect((await post(url, { prenda: 'Jean', importe: 100, pago: 50 })).status).toBe(400);
+    expect((await post(url, { prenda: 'Jean', importe: 100, pago: 50, medioPagoId: cc() })).status).toBe(400);
+
+    // Vieja: 70000, pagó 30000 en efectivo. No mueve la caja.
+    const antesCaja = (await get('/caja')).body.efectivoEsperado;
+    let res = await post(url, { fecha: antes(10), prenda: 'Campera', descripcion: 'Cuero talle L', color: 'Negro', importe: 70000, pago: 30000, medioPagoId: medio('Efectivo').id });
+    expect(res.status).toBe(201);
+    expect(res.body.saldo).toBe(40000);
+    expect((await get('/caja')).body.efectivoEsperado).toBe(antesCaja);
+
+    // De hoy: lo que paga entra a la caja.
+    res = await post(url, { prenda: 'Remera', color: 'Blanco', importe: 10000, pago: 4000, medioPagoId: medio('Efectivo').id });
+    expect(res.body.saldo).toBe(46000);
+    expect((await get('/caja')).body.efectivoEsperado).toBe(antesCaja + 4000);
+
+    const { filas, saldo } = (await get(`/clientes/${cli.id}/estado-cuenta`)).body;
+    expect(saldo).toBe(46000);
+    expect(filas[0]).toMatchObject({ prenda: 'Campera', descripcion: 'Cuero talle L', color: 'Negro', importe: 70000, pago: 30000, saldo: 40000, formaPago: 'Efectivo + Cuenta corriente' });
+    expect(filas[1]).toMatchObject({ prenda: 'Remera', importe: 10000, pago: 4000, saldo: 46000 });
+    expect((await post(url, { prenda: 'x', importe: 1 }, B.token)).status).toBe(404);
+  });
+});
+
+describe('recargo en la venta', () => {
+  test('el recargo se suma al total, se ve en la venta y en el estado de cuenta', async () => {
+    const cli = (await post('/clientes', { nombre: 'Con Recargo' })).body;
+    // 2 prendas de $10000 = 20000 · 10% de recargo = 2000 · total 22000.
+    let res = await post('/ventas', { items: [item(0, 2)], recargo: { tipo: 'porcentaje', valor: 10 }, clienteId: cli.id, pagos: [{ medioPagoId: medio('Efectivo').id, monto: 5000 }, { medioPagoId: medio('Cuenta corriente').id, monto: 17000 }] });
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ subtotal: 20000, recargo: 2000, total: 22000 });
+    expect((await get(`/ventas/${res.body.id}`)).body).toMatchObject({ recargo: 2000, total: 22000 });
+    const { filas, saldo } = (await get(`/clientes/${cli.id}/estado-cuenta`)).body;
+    expect(saldo).toBe(17000);
+    expect(filas.map((f) => f.prenda)).toContain('Recargo');
+    expect(filas[filas.length - 1]).toMatchObject({ pago: 5000, saldo: 17000 });
+    // Recargo en monto fijo, junto con descuento.
+    res = await post('/ventas', { items: [item(0, 1)], descuento: { tipo: 'porcentaje', valor: 10 }, recargo: { tipo: 'monto', valor: 500 } });
+    expect(res.body).toMatchObject({ descuento: 1000, recargo: 500, total: 9500 });
+  });
+
+  test('valida el recargo', async () => {
+    expect((await post('/ventas', { items: [item()], recargo: { tipo: 'porcentaje', valor: 150 } })).status).toBe(400);
+    expect((await post('/ventas', { items: [item()], recargo: { tipo: 'raro', valor: 5 } })).status).toBe(400);
+    expect((await post('/ventas', { items: [item()], recargo: { tipo: 'monto', valor: -5 } })).status).toBe(400);
+  });
+});

@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useSesion } from '../lib/sesion';
 import { Barra } from '../components/Layout';
-import { IconoAjustes, IconoCaja, IconoCarrito, IconoClientes, IconoEstrella, IconoHistorial, IconoSalir, IconoUbicacion } from '../components/Iconos';
+import { IconoAjustes, IconoCaja, IconoCarrito, IconoClientes, IconoEstrella, IconoHistorial, IconoLlave, IconoSalir, IconoUbicacion } from '../components/Iconos';
 
 function Opcion({ a, href, icono, texto, ayuda, extra }) {
   const contenido = (
@@ -58,6 +58,7 @@ export default function Mas() {
       opciones: [
         puede('configurar_comercio') && { a: `${base}/comercio`, icono: <IconoUbicacion />, texto: 'Datos del local y formas de pago', ayuda: 'Cuentas para transferencias, WhatsApp, tienda online' },
         puede('configurar_catalogo') && { a: `${base}/config`, icono: <IconoAjustes />, texto: 'Tipos, características, talles y colores', ayuda: 'Cómo se ordenan tus productos' },
+        puede('gestionar_usuarios') && { a: `${base}/usuarios`, icono: <IconoLlave />, texto: 'Usuarios y permisos', ayuda: 'Quién entra al sistema y qué puede hacer' },
         sesion.funcionalidades.tienda_online && { href: `/t/${slug}`, icono: <IconoEstrella />, texto: 'Ver la tienda online', ayuda: 'Lo que ven tus clientes' },
       ],
     },

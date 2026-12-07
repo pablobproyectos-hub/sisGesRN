@@ -1,9 +1,10 @@
 import { useState } from 'react';
+import { IconoPercha } from './Iconos';
 
 /** Fotos deslizables con puntitos que marcan cuál se ve. Recibe las direcciones de las fotos. */
 export default function Carrusel({ urls, alt = '' }) {
   const [actual, setActual] = useState(0);
-  if (!urls.length) return <div className="sin-foto">Sin foto</div>;
+  if (!urls.length) return <div className="sin-foto"><IconoPercha /><span>Sin foto</span></div>;
   const alDeslizar = (e) => {
     const el = e.currentTarget;
     const ancho = el.firstChild?.getBoundingClientRect().width || el.clientWidth;

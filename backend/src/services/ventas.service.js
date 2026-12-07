@@ -41,7 +41,7 @@ async function devueltoPorItem(itemIds, transaction) {
 /** Precio que se pagó realmente por unidad (con el descuento de esa venta repartido). */
 function precioNeto(item, venta) {
   const subtotal = Number(venta.subtotal || 0);
-  const factor = subtotal > 0 ? 1 - Number(venta.descuento || 0) / subtotal : 1;
+  const factor = subtotal > 0 ? 1 - (Number(venta.descuento || 0) - Number(venta.recargo || 0)) / subtotal : 1;
   return redondear(Number(item.precioUnitario) * factor);
 }
 
@@ -51,6 +51,7 @@ function precioNeto(item, venta) {
  *           { ventaItemId } en una devolución = de qué venta vino (se devuelve
  *           al precio que se pagó, y no se puede devolver más de lo vendido).
  *   descuento: { tipo: 'porcentaje' | 'monto', valor } sobre lo que se lleva.
+ *   recargo:   { tipo: 'porcentaje' | 'monto', valor } sobre lo que se lleva (se suma al total).
  *   pagos:  [{ medioPagoId, monto, cuentaDestinoId? }] que sumen el total.
  *           Total negativo = se le devuelve plata al cliente. Sin pagos se toma
  *           todo en efectivo. cuentaDestinoId = a qué cuenta llegó la transferencia.
@@ -165,7 +166,21 @@ async function crear(comercioId, usuario, datos = {}) {
         throw AppError.forbidden(`Tu descuento máximo es ${tope}%`);
       }
     }
-    const total = redondear(subtotal - descuento + devuelto);
+    // Recargo: igual que el descuento pero suma. Sin tope: lo decide quien cobra.
+    let recargo = 0;
+    if (datos.recargo && Number(datos.recargo.valor)) {
+      const valor = Number(datos.recargo.valor);
+      if (!Number.isFinite(valor) || valor < 0) throw AppError.badRequest('Recargo inválido');
+      if (subtotal <= 0) throw AppError.badRequest('El recargo se aplica sobre lo que se lleva');
+      if (datos.recargo.tipo === 'porcentaje') {
+        if (valor > 100) throw AppError.badRequest('El recargo no puede pasar el 100%');
+        recargo = redondear((subtotal * valor) / 100);
+      } else if (datos.recargo.tipo === 'monto') {
+        if (valor > 1e9) throw AppError.badRequest('Recargo inválido');
+        recargo = redondear(valor);
+      } else throw AppError.badRequest('Tipo de recargo inválido');
+    }
+    const total = redondear(subtotal - descuento + recargo + devuelto);
 
     // Pagos.
     const medios = await MedioPago.findAll({ where: conComercio(comercioId, { activo: true }), order: [['orden', 'ASC'], ['id', 'ASC']], transaction });
@@ -204,7 +219,7 @@ async function crear(comercioId, usuario, datos = {}) {
 
     const cajaHoy = await caja.asegurar(comercioId, usuarioId, transaction);
     const venta = await Venta.create(
-      { comercioId, usuarioId, canal: 'local', subtotal, descuento, total, nota: textoCorto(datos.nota, 200), cajaId: cajaHoy.id, clienteId: cliente ? cliente.id : null },
+      { comercioId, usuarioId, canal: 'local', subtotal, descuento, recargo, total, nota: textoCorto(datos.nota, 200), cajaId: cajaHoy.id, clienteId: cliente ? cliente.id : null },
       { transaction }
     );
     await VentaItem.bulkCreate(items.map((i) => ({ ...i, ventaId: venta.id })), { transaction });
@@ -242,6 +257,7 @@ async function crear(comercioId, usuario, datos = {}) {
       fecha: venta.createdAt,
       subtotal,
       descuento,
+      recargo,
       devuelto,
       total,
       enCaja: true,
@@ -331,6 +347,7 @@ function resumenVenta(v, usuarios, medios, cuentas = new Map(), clientes = new M
     fecha: v.createdAt,
     subtotal: Number(v.subtotal ?? v.total),
     descuento: Number(v.descuento || 0),
+    recargo: Number(v.recargo || 0),
     total: Number(v.total),
     anulada: Boolean(v.anuladaEn),
     esCambio: items.some((i) => i.cantidad < 0),

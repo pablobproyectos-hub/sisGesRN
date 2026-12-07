@@ -22,6 +22,7 @@ const Comercio = definir('Comercio', 'comercios', {
   direccion: DataTypes.STRING,
   horario: DataTypes.STRING,
   presentacion: DataTypes.TEXT,
+  plazoCuentaDias: { type: DataTypes.INTEGER, defaultValue: 30 },
 });
 
 const ComercioFuncionalidad = definir('ComercioFuncionalidad', 'comercio_funcionalidades', {
@@ -132,6 +133,7 @@ const Venta = definir('Venta', 'ventas', {
   estado: { type: DataTypes.STRING, defaultValue: 'confirmada' },
   subtotal: DataTypes.DECIMAL(12, 2),
   descuento: { type: DataTypes.DECIMAL(12, 2), defaultValue: 0 },
+  recargo: { type: DataTypes.DECIMAL(12, 2), defaultValue: 0 },
   total: DataTypes.DECIMAL(12, 2),
   nota: DataTypes.STRING,
   cajaId: DataTypes.INTEGER,
@@ -196,6 +198,12 @@ const MovimientoCliente = definir('MovimientoCliente', 'movimientos_cliente', {
   ventaId: DataTypes.INTEGER,
   movimientoDineroId: DataTypes.INTEGER,
   usuarioId: DataTypes.INTEGER,
+  prenda: DataTypes.STRING,
+  descripcion: DataTypes.STRING,
+  color: DataTypes.STRING,
+  formaPago: DataTypes.STRING,
+  importe: DataTypes.DECIMAL(12, 2),
+  pagoMomento: DataTypes.DECIMAL(12, 2),
 });
 
 const Caja = definir('Caja', 'cajas', {
