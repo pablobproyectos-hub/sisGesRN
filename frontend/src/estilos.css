@@ -920,3 +920,56 @@ button.menu-item { width: 100%; background: transparent; text-align: left; font:
   .estado__tabla th { background: #222 !important; color: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .estado__tabla { min-width: 0; font-size: 10pt; }
 }
+
+/* ===== Pulido final: transiciones, carga, conexión y formularios =========== */
+/* Cada pantalla entra con un fundido corto: se siente continuo, no un salto. */
+.pantalla { animation: entrar-pantalla 0.24s var(--ease) both; }
+@keyframes entrar-pantalla { from { opacity: 0; transform: translateY(6px); } }
+
+/* "Cargando…" con ruedita, centrado y con aire. */
+.cargando { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 56px 0; font-size: 0.9rem; }
+.cargando::before { content: ''; width: 26px; height: 26px; border-radius: 50%; border: 3px solid var(--superficie-2); border-top-color: var(--acento); animation: girar 0.7s linear infinite; }
+@keyframes girar { to { transform: rotate(360deg); } }
+
+/* Sin internet: franja fija arriba, visible en cualquier pantalla. */
+.sin-conexion {
+  position: fixed; left: 0; right: 0; top: 0; z-index: 70; padding: calc(8px + env(safe-area-inset-top, 0px)) 16px 8px;
+  background: var(--alerta); color: #fff; text-align: center; font-size: 0.88rem; font-weight: 600; animation: bajar 0.25s var(--ease);
+}
+@keyframes bajar { from { transform: translateY(-100%); } }
+@media (min-width: 960px) { .sin-conexion { left: var(--riel); } }
+
+/* Tostada: abajo, sobre la barra de navegación (donde cae el pulgar), con punto de confirmación. */
+.tostada {
+  top: auto; bottom: calc(var(--nav-alto) + var(--seguro-abajo) + 84px); display: flex; align-items: center; gap: 10px;
+  padding: 12px 18px 12px 14px; border-radius: 16px; box-shadow: var(--sombra-3);
+}
+.tostada::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #8fd6a0; flex: none; }
+@media (min-width: 960px) { .tostada { bottom: 96px; left: calc(50% + var(--riel) / 2); } }
+
+/* Selectores y áreas de texto con el mismo aspecto que los campos. */
+select.input {
+  appearance: none; -webkit-appearance: none; padding-right: 42px; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2357534a' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 14px center;
+}
+textarea.input { min-height: 96px; resize: vertical; line-height: 1.4; }
+.input::placeholder { color: var(--tinta-3); }
+.input:disabled { opacity: 0.6; cursor: not-allowed; }
+.input[aria-invalid='true'] { box-shadow: 0 0 0 2px var(--error); }
+
+/* Botón ocupado: la ruedita reemplaza al ícono y no se puede tocar de nuevo. */
+.btn[aria-busy='true'] { pointer-events: none; opacity: 0.75; }
+.btn[aria-busy='true']::before { content: ''; width: 16px; height: 16px; border-radius: 50%; border: 2.5px solid currentColor; border-right-color: transparent; animation: girar 0.7s linear infinite; }
+
+/* Mouse y teclado: foco visible sin pintar el contorno al tocar con el dedo. */
+:focus:not(:focus-visible) { outline: none; }
+.nav a:focus-visible { outline-offset: -4px; border-radius: 12px; }
+
+/* Selección y desplazamiento más agradables. */
+::selection { background: var(--acento-fondo); color: var(--acento-oscuro); }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+/* Barra superior: sombra recién cuando hay contenido pasando por debajo. */
+.barra__titulo { font-variant-numeric: tabular-nums; }
