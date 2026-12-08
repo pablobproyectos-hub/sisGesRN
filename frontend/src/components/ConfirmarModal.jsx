@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 
 /**
  * Confirmación propia (en lugar del cuadro del navegador): mismo estilo en la tienda y el panel.
@@ -27,7 +28,8 @@ export default function ConfirmarModal({ titulo, texto, confirmar = 'Confirmar',
       previo && previo.focus && previo.focus();
     };
   }, [onCerrar, cargando]);
-  return (
+  // En el body: dentro de una pantalla animada, "fixed" se achica al tamaño de esa pantalla y el fondo queda cortado.
+  return createPortal(
     <div className="confirma-fondo" onMouseDown={(e) => e.target === e.currentTarget && !cargando && onCerrar()}>
       <div className="confirma" role="alertdialog" aria-modal="true" aria-labelledby="confirma-titulo" aria-describedby="confirma-texto" ref={raiz}>
         {icono && <div className="confirma__icono">{icono}</div>}
@@ -38,6 +40,7 @@ export default function ConfirmarModal({ titulo, texto, confirmar = 'Confirmar',
           <button type="button" className="btn btn--primario btn--grande" onClick={onConfirmar} disabled={cargando}>{cargando ? 'Un momento…' : confirmar}</button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

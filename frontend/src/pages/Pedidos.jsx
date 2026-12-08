@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { fechaHora, plata } from '../lib/formato';
@@ -37,7 +38,7 @@ function CobrarPedido({ pedido, onCerrar, onCobrar }) {
     setGuardando(true);
     try { await onCobrar({ medioPagoId: medioId, cuentaDestinoId: pideCuenta ? cuentaId : undefined }); } finally { setGuardando(false); }
   };
-  return (
+  return createPortal(
     <div className="confirma-fondo" onMouseDown={(e) => e.target === e.currentTarget && !guardando && onCerrar()}>
       <div className="confirma confirma--cobro" role="dialog" aria-modal="true" aria-labelledby="cobro-titulo">
         <h2 id="cobro-titulo" className="confirma__titulo">Cobrar pedido N° {String(pedido.numero).padStart(5, '0')}</h2>
@@ -61,7 +62,8 @@ function CobrarPedido({ pedido, onCerrar, onCobrar }) {
           <button type="button" className="btn btn--primario btn--grande" onClick={confirmar} disabled={!listo || guardando}>{guardando ? 'Un momento…' : 'Marcar pagado'}</button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
