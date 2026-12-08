@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useSesion } from '../lib/sesion';
 import { Barra } from '../components/Layout';
-import { IconoAjustes, IconoCaja, IconoCarrito, IconoClientes, IconoEstrella, IconoHistorial, IconoLlave, IconoSalir, IconoUbicacion } from '../components/Iconos';
+import { IconoAjustes, IconoCaja, IconoCarrito, IconoClientes, IconoEstrella, IconoHistorial, IconoEtiqueta, IconoGrafico, IconoLlave, IconoMas, IconoPercha, IconoProveedor, IconoSalir, IconoUbicacion } from '../components/Iconos';
 
 function Opcion({ a, href, icono, texto, ayuda, extra }) {
   const contenido = (
@@ -39,6 +39,17 @@ export default function Mas() {
 
   const grupos = [
     {
+      titulo: 'Atajos',
+      soloCelular: true,
+      opciones: [
+        puede('vender') && { a: `${base}/vender`, icono: <IconoCarrito />, texto: 'Vender', ayuda: 'Armar una venta y cobrar' },
+        { a: `${base}/nuevo`, icono: <IconoMas />, texto: 'Cargar un producto', ayuda: 'Fotos, precio y cantidades' },
+        { a: `${base}/etiquetas`, icono: <IconoEtiqueta />, texto: 'Etiquetas', ayuda: 'Imprimir etiquetas con QR' },
+        puede('ver_estadisticas') && { a: `${base}/estadisticas`, icono: <IconoGrafico />, texto: 'Estadísticas', ayuda: 'Ventas, ganancia y cierres' },
+        puede('ver_productos') && { a: `${base}/productos-stock`, icono: <IconoPercha />, texto: 'Productos y stock', ayuda: 'Lo más vendido y cuánto queda de cada cosa' },
+      ],
+    },
+    {
       titulo: 'Plata y mercadería',
       opciones: [
         puede('vender') && {
@@ -51,6 +62,7 @@ export default function Mas() {
         puede('vender') && sesion.funcionalidades.tienda_online && { a: `${base}/pedidos`, icono: <IconoCarrito />, texto: 'Pedidos de la tienda online', ayuda: 'Marcar pagados y entregados' },
         puede('cuentas_corrientes') && { a: `${base}/clientes`, icono: <IconoClientes />, texto: 'Clientes y cuentas corrientes', ayuda: 'Quién debe, cuánto y desde cuándo' },
         puede('registrar_compras') && { a: `${base}/compras`, icono: <IconoCaja />, texto: 'Compras a proveedores', ayuda: 'Mercadería que entra, con su costo' },
+        puede('registrar_compras') && { a: `${base}/proveedores`, icono: <IconoProveedor />, texto: 'Proveedores', ayuda: 'A quién le comprás, cuánto le debés y pagarle' },
         puede('ver_estadisticas') && { a: `${base}/estadisticas`, icono: <IconoHistorial />, texto: 'Estadísticas y cierres', ayuda: 'Qué se vende, cuánto se gana, qué reponer' },
       ],
     },
@@ -93,7 +105,7 @@ export default function Mas() {
         </div>
 
         {grupos.map((g) => (
-          <nav key={g.titulo} className="seccion" aria-label={g.titulo}>
+          <nav key={g.titulo} className={`seccion${g.soloCelular ? ' solo-celular' : ''}`} aria-label={g.titulo}>
             <h2 className="rotulo-seccion">{g.titulo}</h2>
             <div className="menu-grupo">
               {g.opciones.map((o) => (

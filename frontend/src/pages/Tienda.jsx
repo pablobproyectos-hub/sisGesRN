@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { plata } from '../lib/formato';
-import { Chip, EstadoVacio } from '../components/Comunes';
+import { Chip, EstadoVacio, Hoja } from '../components/Comunes';
 import { IconoAtras, IconoBuscar, IconoCarrito } from '../components/Iconos';
 import { useBolsa } from '../lib/bolsa';
 import Logo, { PieMarca } from '../components/Logo';
@@ -98,6 +98,21 @@ export function Tienda() {
     setParams(nuevos, { replace: true });
   };
 
+  const limpiar = () => {
+    const nuevos = new URLSearchParams(params);
+    ['tipos', 'v1', 'v2'].forEach((k) => nuevos.delete(k));
+    setParams(nuevos, { replace: true });
+  };
+  const [filtrando, setFiltrando] = useState(false);
+  const grupos = info
+    ? [
+        { clave: 'tipos', titulo: 'Tipo de prenda', valores: info.tipos, muestra: false },
+        ...info.atributos.map((a) => ({ clave: `v${a.numero}`, titulo: a.nombre, valores: a.valores, muestra: a.numero === 2 })),
+      ]
+    : [];
+  const activos = grupos.flatMap((g) => g.valores.filter((v) => filtros[g.clave].includes(v.id)).map((v) => ({ clave: g.clave, id: v.id, nombre: v.nombre, muestra: g.muestra ? v.colorHex : null })));
+  const cuentaFiltros = activos.length;
+
   if (error)
     return (
       <main className="login">
@@ -108,45 +123,43 @@ export function Tienda() {
     );
   if (!info) return <div className="cargando">Cargando…</div>;
   const c = info.comercio;
-  const chips = (clave, valores, conMuestra) =>
-    valores.map((v) => {
-      const cuenta = datos?.conteos?.[clave]?.[v.id] || 0;
-      const activo = filtros[clave].includes(v.id);
-      if (!activo && cuenta === 0) return null;
-      return (
-        <Chip key={v.id} activo={activo} onClick={() => alternar(clave, v.id)} muestra={conMuestra ? v.colorHex : undefined}>
-          {v.nombre}
-        </Chip>
-      );
-    });
-
   return (
     <div className="tienda">
       <Encabezado comercio={c} slug={slug} />
       <main className="contenido" style={{ paddingTop: 14, paddingBottom: 40 }}>
         <Portada comercio={c} />
-        <form
-          className="buscador"
-          role="search"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const nuevos = new URLSearchParams(params);
-            if (texto.trim()) nuevos.set('q', texto.trim());
-            else nuevos.delete('q');
-            setParams(nuevos, { replace: true });
-          }}
-        >
-          <IconoBuscar />
-          <input className="input" type="search" placeholder="Buscar" aria-label="Buscar en el catálogo" value={texto} onChange={(e) => setTexto(e.target.value)} enterKeyHint="search" />
-        </form>
-        <div className="chips chips--fila" style={{ marginTop: 12 }}>
-          {chips('tipos', info.tipos)}
+        <div className="buscar-fila">
+          <form
+            className="buscador"
+            role="search"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const nuevos = new URLSearchParams(params);
+              if (texto.trim()) nuevos.set('q', texto.trim());
+              else nuevos.delete('q');
+              setParams(nuevos, { replace: true });
+            }}
+          >
+            <IconoBuscar />
+            <input className="input" type="search" placeholder="Buscar" aria-label="Buscar en el catálogo" value={texto} onChange={(e) => setTexto(e.target.value)} enterKeyHint="search" />
+          </form>
+          <button type="button" className="btn btn--filtrar" onClick={() => setFiltrando(true)} aria-label="Filtrar productos">
+            <IconoFiltro />
+            <span>Filtrar</span>
+            {cuentaFiltros > 0 && <span className="btn--filtrar__cuenta num">{cuentaFiltros}</span>}
+          </button>
         </div>
-        {info.atributos.map((a) => (
-          <div key={a.numero} className="chips chips--fila" style={{ marginTop: 8 }}>
-            {chips(`v${a.numero}`, a.valores, a.numero === 2)}
+        {activos.length > 0 && (
+          <div className="chips chips--fila filtros-activos">
+            {activos.map((f) => (
+              <button type="button" key={f.clave + f.id} className="filtro-activo" onClick={() => alternar(f.clave, f.id)} aria-label={`Quitar filtro ${f.nombre}`}>
+                {f.muestra && <span className="muestra" style={{ background: f.muestra }} />}
+                {f.nombre} <span aria-hidden="true">×</span>
+              </button>
+            ))}
+            <button type="button" className="filtro-limpiar" onClick={limpiar}>Quitar todos</button>
           </div>
-        ))}
+        )}
         <p className="tenue" style={{ margin: '14px 0 10px' }}>
           {datos ? `${datos.total} ${datos.total === 1 ? 'producto' : 'productos'}` : ' '}
         </p>
@@ -164,6 +177,31 @@ export function Tienda() {
         {datos && datos.total === 0 && <EstadoVacio icono={<IconoBuscar />} titulo="No encontramos nada">Probá con otra palabra o quitá algún filtro.</EstadoVacio>}
         <PieTienda comercio={c} />
       </main>
+      {filtrando && (
+        <Hoja titulo="Filtrar" onCerrar={() => setFiltrando(false)}>
+          {grupos.map((g) => (
+            <section key={g.clave} className="filtro-grupo">
+              <h3 className="filtro-grupo__titulo">{g.titulo}</h3>
+              <div className="chips">
+                {g.valores.map((v) => {
+                  const activo = filtros[g.clave].includes(v.id);
+                  const cuenta = datos?.conteos?.[g.clave]?.[v.id] || 0;
+                  if (!activo && cuenta === 0) return null;
+                  return (
+                    <Chip key={v.id} activo={activo} onClick={() => alternar(g.clave, v.id)} muestra={g.muestra ? v.colorHex : undefined}>
+                      {v.nombre}
+                    </Chip>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+          <div className="filtro-pie">
+            <button type="button" className="btn" onClick={limpiar} disabled={!cuentaFiltros}>Quitar todos</button>
+            <button type="button" className="btn btn--primario" onClick={() => setFiltrando(false)}>Ver {datos ? datos.total : ''} {datos?.total === 1 ? 'producto' : 'productos'}</button>
+          </div>
+        </Hoja>
+      )}
       {c.whatsapp && (
         <a className="whatsapp-flotante" href={linkWhatsapp(c.whatsapp, '¡Hola! Quería hacer una consulta.')} target="_blank" rel="noreferrer" aria-label="Escribir por WhatsApp">
           <IconoWhatsapp />
@@ -181,44 +219,56 @@ export function IconoWhatsapp() {
   );
 }
 
-/** Presentación del local arriba del catálogo. */
-function Portada({ comercio }) {
-  const iniciales = comercio.nombre
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((x) => x[0])
-    .join('')
-    .toUpperCase();
+function IconoInstagram() {
   return (
-    <section className="portada">
-      <div className="portada__fila">
-        <span className="perfil__avatar" aria-hidden="true">
-          {iniciales}
-        </span>
-        <div style={{ minWidth: 0 }}>
-          <h1 className="portada__nombre">{comercio.nombre}</h1>
-          {comercio.horario && <div className="muy-tenue">{comercio.horario}</div>}
-        </div>
-      </div>
-      {comercio.presentacion && <p className="tenue portada__texto">{comercio.presentacion}</p>}
-      <div className="portada__botones">
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3.5" y="3.5" width="17" height="17" rx="5" />
+      <circle cx="12" cy="12" r="4" />
+      <circle cx="17.2" cy="6.8" r=".6" fill="currentColor" />
+    </svg>
+  );
+}
+function IconoUbicacion() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z" />
+      <circle cx="12" cy="9.5" r="2.5" />
+    </svg>
+  );
+}
+function IconoFiltro() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
+      <circle cx="16" cy="7" r="2" />
+      <circle cx="8" cy="17" r="2" />
+    </svg>
+  );
+}
+
+/** Una línea con el horario y accesos rápidos (WhatsApp, Instagram, ubicación): sin ocupar media pantalla. */
+function Portada({ comercio }) {
+  return (
+    <div className="portada-linea">
+      <p className="portada-linea__texto">{comercio.horario || comercio.presentacion || ' '}</p>
+      <div className="portada-linea__accesos">
         {comercio.whatsapp && (
-          <a className="btn btn--whatsapp btn--chico" href={linkWhatsapp(comercio.whatsapp, '¡Hola! Quería hacer una consulta.')} target="_blank" rel="noreferrer">
-            <IconoWhatsapp /> WhatsApp
+          <a className="acceso" href={linkWhatsapp(comercio.whatsapp, '¡Hola! Quería hacer una consulta.')} target="_blank" rel="noreferrer" aria-label="Escribinos por WhatsApp" title="WhatsApp">
+            <IconoWhatsapp />
           </a>
         )}
         {comercio.instagram && (
-          <a className="btn btn--chico" href={`https://instagram.com/${comercio.instagram}`} target="_blank" rel="noreferrer">
-            @{comercio.instagram}
+          <a className="acceso" href={`https://instagram.com/${comercio.instagram}`} target="_blank" rel="noreferrer" aria-label={`Instagram @${comercio.instagram}`} title={`@${comercio.instagram}`}>
+            <IconoInstagram />
           </a>
         )}
         {comercio.direccion && (
-          <a className="btn btn--chico" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(comercio.direccion)}`} target="_blank" rel="noreferrer">
-            Cómo llegar
+          <a className="acceso" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(comercio.direccion)}`} target="_blank" rel="noreferrer" aria-label="Cómo llegar" title="Cómo llegar">
+            <IconoUbicacion />
           </a>
         )}
       </div>
-    </section>
+    </div>
   );
 }
 

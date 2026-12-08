@@ -307,7 +307,7 @@ export default function ProductoForm() {
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: puede('ver_costos') && verDetalles ? '1fr 1fr' : '1fr', gap: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: puede('ver_costos') ? '1fr 1fr' : '1fr', gap: 12 }}>
           <label className="campo">
             <span className="paso-titulo"><Num n={3} listo={Number(precio) > 0} mostrar={!esEdicion} />Precio de venta</span>
             <input
@@ -322,9 +322,9 @@ export default function ProductoForm() {
               disabled={esEdicion && !puede('cambiar_precios')}
             />
           </label>
-          {puede('ver_costos') && verDetalles && (
+          {puede('ver_costos') && (
             <label className="campo">
-              <span>Costo (opcional)</span>
+              <span className="paso-titulo">Precio de costo <small className="muy-tenue">(opcional)</small></span>
               <input className="input input--precio num" type="number" inputMode="decimal" min="0" step="any" placeholder="$ 0" value={costo} onChange={(e) => setCosto(e.target.value)} />
             </label>
           )}

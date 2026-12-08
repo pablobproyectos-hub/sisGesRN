@@ -13,38 +13,21 @@ import { Aviso, Chip, Hoja } from '../components/Comunes';
  * carga aparte (React.lazy en App.jsx), así el resto de la app no la descarga.
  */
 
-// Colores del tema (ver :root en estilos.css), en hex porque Recharts pinta SVG.
+// Paleta de datos: la pantalla es blanco y negro, pero un gráfico necesita colores que se distingan a simple vista.
+// Rosa Negra (marca) es el color principal; el resto son tonos sobrios que conviven con él.
 const C = {
-  acento: '#0a0a0a',
-  acentoSuave: '#c4c4c2',
+  acento: '#b0305c', // rosa profundo: lo principal / lo mejor
+  acentoSuave: '#ecc9d6',
   tinta: '#0a0a0a',
   tinta3: '#767676',
-  borde: '#c4c4c2',
-  ok: '#0a0a0a',
-  error: '#0a0a0a',
+  borde: '#e3e1dd',
+  ok: '#2f7d59',
+  error: '#c0392b',
+  alerta: '#d28a1f',
 };
-// Sin color: las series se distinguen con tramas (ids de <Patrones/>; las mismas tramas están en CSS como .patron-N).
 const NPAT = 7;
-const PALETA = Array.from({ length: NPAT }, (_, i) => `url(#patron-${i})`);
-function Patrones() {
-  const l = (id, d, extra) => (
-    <pattern key={id} id={`patron-${id}`} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform={extra}>
-      <rect width="6" height="6" fill="#fff" />
-      {d}
-    </pattern>
-  );
-  return (
-    <>
-      <pattern id="patron-0" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#0a0a0a" /></pattern>
-      {l(1, <line x1="0" y1="0" x2="0" y2="6" stroke="#0a0a0a" strokeWidth="2.2" />, 'rotate(45)')}
-      {l(2, <circle cx="3" cy="3" r="1.4" fill="#0a0a0a" />)}
-      {l(3, <line x1="0" y1="0" x2="0" y2="6" stroke="#0a0a0a" strokeWidth="2.2" />, 'rotate(-45)')}
-      {l(4, <line x1="0" y1="3" x2="6" y2="3" stroke="#0a0a0a" strokeWidth="1.6" />)}
-      {l(5, <path d="M0 0H6V6H0Z" fill="#9a9a9a" />)}
-      {l(6, <path d="M0 3H6M3 0V6" stroke="#0a0a0a" strokeWidth="1" />)}
-    </>
-  );
-}
+const PALETA = ['#b0305c', '#2f5d8a', '#2f7d59', '#d28a1f', '#6b4c9a', '#c4623f', '#6f7e8c'];
+const Patrones = () => null;
 const compacto = new Intl.NumberFormat('es-AR', { notation: 'compact', maximumFractionDigits: 1 });
 const ejes = { tick: { fill: C.tinta3, fontSize: 11 }, axisLine: false, tickLine: false };
 
@@ -305,7 +288,7 @@ function Barras({ filas, valor, etiqueta, nombre, link, total, apilada, colores 
           <>
             <span className="barras__nombre">{nombre(f, n)}</span>
             <span className="barras__pista">
-              <span className="barras__relleno" style={{ width: `${Math.max(0, (valor(f) / max) * 100)}%`, background: colores ? undefined : n === 0 ? C.acento : undefined }} data-patron={colores ? n % NPAT : undefined} />
+              <span className="barras__relleno" style={{ width: `${Math.max(0, (valor(f) / max) * 100)}%`, background: colores ? PALETA[n % NPAT] : n === 0 ? C.acento : C.acentoSuave }} />
             </span>
             <span className="barras__valor">
               {etiqueta(f)}
@@ -491,7 +474,7 @@ function MediosDePago({ porMedio }) {
           <ResponsiveContainer width="100%" height={180}>
             <PieChart>
               <defs><Patrones /></defs>
-              <Pie data={filas} dataKey="monto" nameKey="medio" innerRadius={56} outerRadius={84} paddingAngle={2} stroke="#0a0a0a" strokeWidth={1} onClick={(_, i) => setActivo(activo === i ? null : i)} isAnimationActive>
+              <Pie data={filas} dataKey="monto" nameKey="medio" innerRadius={56} outerRadius={84} paddingAngle={2} stroke="#fff" strokeWidth={2} onClick={(_, i) => setActivo(activo === i ? null : i)} isAnimationActive>
                 {filas.map((f, i) => (
                   <Cell key={f.medio} fill={PALETA[i % PALETA.length]} opacity={activo === null || activo === i ? 1 : 0.25} style={{ cursor: 'pointer', outline: 'none' }} />
                 ))}
@@ -507,7 +490,7 @@ function MediosDePago({ porMedio }) {
           {filas.map((f, i) => (
             <li key={f.medio}>
               <button type="button" className={`leyenda__item${activo === i ? ' leyenda__item--activo' : ''}`} onClick={() => setActivo(activo === i ? null : i)}>
-                <span className="leyenda__color" data-patron={i % NPAT} />
+                <span className="leyenda__color" style={{ background: PALETA[i % NPAT] }} />
                 <span style={{ flex: 1, minWidth: 0 }}>
                   {f.medio}
                   <span className="muy-tenue"> · {f.ventas} {f.ventas === 1 ? 'venta' : 'ventas'}</span>
@@ -542,7 +525,7 @@ function PorHora({ datos }) {
             <Tooltip cursor={{ fill: 'rgba(22,21,15,0.05)' }} content={<Globo titulo={(f) => `De ${f.hora} a ${f.hora + 1} h`} lineas={(f) => [plata(f.total), `${f.ventas} ${f.ventas === 1 ? 'venta' : 'ventas'}`]} />} />
             <Bar dataKey="total" radius={0}>
               {filas.map((f) => (
-                <Cell stroke="#0a0a0a" key={f.hora} fill={f.hora === mejor.hora ? C.acento : C.acentoSuave} />
+                <Cell key={f.hora} fill={f.hora === mejor.hora ? C.acento : C.acentoSuave} />
               ))}
             </Bar>
           </BarChart>
@@ -593,7 +576,7 @@ function CuandoSeVende({ datos }) {
             />
             <Bar dataKey={medir} radius={0}>
               {filas.map((f) => (
-                <Cell stroke="#0a0a0a" key={f.clave} fill={f.clave === mejor.clave && suma > 0 ? C.acento : C.acentoSuave} />
+                <Cell key={f.clave} fill={f.clave === mejor.clave && suma > 0 ? C.acento : C.acentoSuave} />
               ))}
             </Bar>
           </BarChart>
@@ -808,7 +791,7 @@ function Cierres({ cierres, setCierres, setError, cat, slug }) {
                 <Tooltip cursor={{ fill: 'rgba(22,21,15,0.05)' }} content={<Globo titulo={nombre} lineas={(c) => [plata(c.datos.ventas.total), `${c.datos.ventas.cantidad} ventas${c.datos.completo ? '' : ' · en curso'}`]} />} />
                 <Bar dataKey="total" radius={0} onClick={(d) => setVer(cierres.find((c) => c.id === (d.payload || d).id) || null)} style={{ cursor: 'pointer' }}>
                   {serie.map((c) => (
-                    <Cell stroke="#0a0a0a" key={c.id} fill={c.datos.completo ? C.acento : C.acentoSuave} />
+                    <Cell key={c.id} fill={c.datos.completo ? C.acento : C.acentoSuave} />
                   ))}
                 </Bar>
               </BarChart>

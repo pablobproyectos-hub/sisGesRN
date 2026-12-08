@@ -1,3 +1,4 @@
+import { ENTREGAS } from '../lib/entregas';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../lib/api';
@@ -107,6 +108,7 @@ export function Pedido() {
   const items = bolsa.slug === slug ? bolsa.items : [];
   const [cliente, setCliente] = useState({ nombre: '', telefono: '', email: '' });
   const [nota, setNota] = useState('');
+  const [entrega, setEntrega] = useState(ENTREGAS[0].id);
   const [error, setError] = useState(null);
   const [enviando, setEnviando] = useState(false);
   const total = items.reduce((s, i) => s + i.precio * i.cantidad, 0);
@@ -152,14 +154,29 @@ export function Pedido() {
                   <textarea rows={2} maxLength={300} value={nota} onChange={(e) => setNota(e.target.value)} />
                 </label>
               </section>
-              <section className="pedido__bloque pedido__retiro">
-                <span className="pedido__retiro-icono" aria-hidden="true"><RosaSVG /></span>
-                <div>
-                  <h2>Retiro en el local</h2>
-                  <p>{CONTACTO.direccion}</p>
-                  <p className="muy-tenue">Apartamos tus prendas y el pago lo coordinamos con vos. Cuando esté disponible, vas a poder pagar acá mismo.</p>
-                </div>
-              </section>
+              {ENTREGAS.length === 1 ? (
+                <section className="pedido__bloque pedido__retiro">
+                  <span className="pedido__retiro-icono" aria-hidden="true"><RosaSVG /></span>
+                  <div>
+                    <h2>{ENTREGAS[0].titulo}</h2>
+                    <p>{ENTREGAS[0].detalle()}</p>
+                    <p className="muy-tenue">{ENTREGAS[0].texto}</p>
+                  </div>
+                </section>
+              ) : (
+                <section className="pedido__bloque">
+                  <h2>¿Cómo lo recibís?</h2>
+                  <div className="entregas" role="radiogroup" aria-label="Forma de entrega">
+                    {ENTREGAS.map((e) => (
+                      <button key={e.id} type="button" role="radio" aria-checked={entrega === e.id} className={`entrega${entrega === e.id ? ' entrega--activa' : ''}`} onClick={() => setEntrega(e.id)}>
+                        <strong>{e.titulo}</strong>
+                        <span>{e.detalle()}</span>
+                        <small>{e.texto}</small>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
             </div>
             <aside className="pedido__resumen">
               <h2>Tu pedido</h2>

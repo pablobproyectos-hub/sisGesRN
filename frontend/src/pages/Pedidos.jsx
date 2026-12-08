@@ -73,7 +73,7 @@ export default function Pedidos() {
   const [error, setError] = useState(null);
   const [tostada, avisar] = useTostada();
   useEffect(() => {
-    const leer = () => document.visibilityState === 'visible' && api('/pedidos').then(setLista).catch((e) => setError(e.message));
+    const leer = () => document.visibilityState === 'visible' && api('/pedidos').then((l) => { setLista(l); window.dispatchEvent(new Event('rn-pedidos-cambiaron')); }).catch((e) => setError(e.message));
     leer();
     const t = setInterval(leer, 30000);
     return () => clearInterval(t);
@@ -84,6 +84,7 @@ export default function Pedidos() {
     setError(null);
     try {
       setLista(await api(`/pedidos/${p.numero}/${que}`, { metodo: 'POST', datos }));
+      window.dispatchEvent(new Event('rn-pedidos-cambiaron'));
       avisar('Listo');
     } catch (e) {
       setError(e.message);

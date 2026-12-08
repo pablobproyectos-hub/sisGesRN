@@ -42,6 +42,26 @@ function porDia(ventas) {
   return [...grupos.values()];
 }
 
+const RANGOS = [
+  ['hoy', 'Hoy'],
+  ['ayer', 'Ayer'],
+  ['hace2', 'Hace 2 días'],
+  ['semana', 'Esta semana'],
+  ['pasada', 'Semana pasada'],
+  ['antes', 'Más antiguas'],
+];
+/** En qué período cae una venta, según cuántos días pasaron. */
+function rangoDe(fecha) {
+  const hoy = new Date();
+  const dias = Math.round((new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()) - new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate())) / 86400000);
+  if (dias <= 0) return 'hoy';
+  if (dias === 1) return 'ayer';
+  if (dias === 2) return 'hace2';
+  if (dias <= 6) return 'semana';
+  if (dias <= 13) return 'pasada';
+  return 'antes';
+}
+
 export default function Vender() {
   const { sesion, puede } = useSesion();
   const carrito = useCarrito();
@@ -56,9 +76,10 @@ export default function Vender() {
   const [error, setError] = useState(null);
   const [ultimas, setUltimas] = useState([]);
   const [verVenta, setVerVenta] = useState(null);
+  const [rango, setRango] = useState(null); // null = plegado
   const [tostada, avisar] = useTostada();
 
-  const cargarUltimas = () => api('/ventas', { query: { limite: 15 } }).then(setUltimas).catch(() => {});
+  const cargarUltimas = () => api('/ventas', { query: { limite: 100 } }).then(setUltimas).catch(() => {});
   useEffect(() => {
     cargarUltimas();
   }, []);
@@ -106,7 +127,7 @@ export default function Vender() {
   return (
     <>
       <Barra titulo="Vender" />
-      <main className={`contenido${vacio ? '' : ' con-barra-total'}`} style={{ paddingTop: 16 }}>
+      <main className="contenido" style={{ paddingTop: 16 }}>
         <form
           className="buscador"
           onSubmit={(e) => {
@@ -181,13 +202,41 @@ export default function Vender() {
           </section>
         )}
 
+        {!vacio && (
+          <div className="barra-total">
+            <div className="barra-total__fila">
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div className="barra-total__cuenta">
+                  {carrito.unidadesLlevar > 0 && `${carrito.unidadesLlevar} ${carrito.unidadesLlevar === 1 ? 'prenda' : 'prendas'}`}
+                  {carrito.devolver.length > 0 && `${carrito.unidadesLlevar > 0 ? ' · ' : ''}con devolución`}
+                </div>
+                <div className="barra-total__monto num">
+                  {carrito.total < 0 ? `Devolver ${plata(-carrito.total)}` : plata(carrito.total)}
+                </div>
+              </div>
+              <button type="button" className="btn btn--acento btn--grande" onClick={() => setCobrar(true)}>
+                {carrito.total < 0 ? 'Devolver' : 'Cobrar'}
+              </button>
+            </div>
+          </div>
+        )}
+
         {ultimas.length > 0 && (
           <section className="seccion">
-            <h2 className="rotulo-seccion">Últimas ventas</h2>
-            <p className="muy-tenue" style={{ margin: '-2px 4px 4px' }}>
-              Tocá una para ver el detalle, hacer un cambio o devolución, o anularla.
-            </p>
-            {porDia(ultimas).map((g) => (
+            <h2 className="rotulo-seccion">Ventas anteriores</h2>
+            <div className="chips chips--fila" role="group" aria-label="Período">
+              {RANGOS.map(([k, nombre]) => {
+                const n = ultimas.filter((v) => rangoDe(new Date(v.fecha)) === k).length;
+                if (!n) return null;
+                return (
+                  <Chip key={k} activo={rango === k} onClick={() => setRango(rango === k ? null : k)}>
+                    {nombre} · {n}
+                  </Chip>
+                );
+              })}
+            </div>
+            {!rango && <p className="muy-tenue" style={{ margin: '8px 4px 0' }}>Elegí un período para ver sus ventas, hacer un cambio o devolución, o anularlas.</p>}
+            {rango && porDia(ultimas.filter((v) => rangoDe(new Date(v.fecha)) === rango)).map((g) => (
               <div key={g.dia} className="grupo-dia">
                 <div className="grupo-dia__cabeza">
                   <strong>{g.nombre}</strong>
@@ -221,25 +270,6 @@ export default function Vender() {
           </section>
         )}
       </main>
-
-      {!vacio && (
-        <div className="barra-total">
-          <div className="barra-total__fila">
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div className="barra-total__cuenta">
-                {carrito.unidadesLlevar > 0 && `${carrito.unidadesLlevar} ${carrito.unidadesLlevar === 1 ? 'prenda' : 'prendas'}`}
-                {carrito.devolver.length > 0 && `${carrito.unidadesLlevar > 0 ? ' · ' : ''}con devolución`}
-              </div>
-              <div className="barra-total__monto num">
-                {carrito.total < 0 ? `Devolver ${plata(-carrito.total)}` : plata(carrito.total)}
-              </div>
-            </div>
-            <button type="button" className="btn btn--acento btn--grande" onClick={() => setCobrar(true)}>
-              {carrito.total < 0 ? 'Devolver' : 'Cobrar'}
-            </button>
-          </div>
-        </div>
-      )}
 
       {cobrar && (
         <Cobrar
