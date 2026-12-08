@@ -70,7 +70,7 @@ export default function Clientes() {
     <>
       <Barra
         titulo="Cuentas corrientes"
-        atras={`/c/${slug}/mas`}
+        atras={`/c/${slug}`}
         acciones={
           <button type="button" className="btn btn--chico btn--primario" onClick={() => setNuevo(true)}>
             + Cliente

@@ -26,7 +26,7 @@ export default function Proveedores() {
 
   return (
     <>
-      <Barra titulo="Proveedores" atras={`/c/${slug}/mas`} acciones={<button type="button" className="btn btn--acento btn--chico2" onClick={() => setEditar({ nombre: '', telefono: '', notas: '' })}><IconoMas /> Nuevo</button>} />
+      <Barra titulo="Proveedores" atras={`/c/${slug}`} acciones={<button type="button" className="btn btn--acento btn--chico2" onClick={() => setEditar({ nombre: '', telefono: '', notas: '' })}><IconoMas /> Nuevo</button>} />
       <main className="contenido" style={{ paddingTop: 14 }}>
         <Aviso>{error}</Aviso>
         {lista && (

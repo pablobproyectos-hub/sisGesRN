@@ -7,7 +7,7 @@ import { plata } from '../lib/formato';
 import { useSesion } from '../lib/sesion';
 import { Barra } from '../components/Layout';
 import { Aviso, Chip, Hoja, Paso } from '../components/Comunes';
-import { IconoBasura, IconoBuscar, IconoImprimir } from '../components/Iconos';
+import { IconoBasura, IconoBuscar, IconoCerrar, IconoImprimir } from '../components/Iconos';
 
 /**
  * Hoja A4 de etiquetas con QR para imprimir en una impresora común y
@@ -97,17 +97,23 @@ export default function Etiquetas() {
     if (modelo) agregarModelo(modelo, Number(params.get('variante')) || null).catch((e) => setError(e.message));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const buscar = async (e) => {
-    e.preventDefault();
-    setError(null);
-    if (!texto.trim()) return;
-    try {
-      const r = await api('/modelos', { query: { q: texto.trim(), conStock: '0', limite: 20 } });
-      setResultados(r.resultados);
-    } catch (err) {
-      setError(err.message);
+  const buscar = (e) => e.preventDefault();
+
+  // Los resultados se van filtrando mientras se escribe.
+  useEffect(() => {
+    const q = texto.trim();
+    if (!q) {
+      setResultados(null);
+      return undefined;
     }
-  };
+    let vigente = true;
+    const t = setTimeout(() => {
+      api('/modelos', { query: { q, conStock: '0', limite: 20 } })
+        .then((r) => { if (vigente) { setError(null); setResultados(r.resultados); } })
+        .catch((err) => vigente && setError(err.message));
+    }, 250);
+    return () => { vigente = false; clearTimeout(t); };
+  }, [texto]);
 
   const ultimosCargados = async () => {
     const r = await api('/modelos', { query: { conStock: '1', limite: 10 } }).catch((e) => setError(e.message));
@@ -158,6 +164,11 @@ export default function Etiquetas() {
           <form className="buscador" onSubmit={buscar}>
             <IconoBuscar />
             <input ref={refBuscador} className="input" type="search" placeholder="Agregar producto (código o nombre)" aria-label="Agregar producto" value={texto} onChange={(e) => setTexto(e.target.value)} enterKeyHint="search" />
+            {texto && (
+              <button type="button" className="icono-btn" aria-label="Borrar búsqueda" onClick={() => setTexto('')}>
+                <IconoCerrar />
+              </button>
+            )}
           </form>
           <div className="chips" style={{ marginTop: 10 }}>
             <Chip onClick={ultimosCargados} disabled={Boolean(cargando)}>

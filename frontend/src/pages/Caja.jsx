@@ -29,7 +29,7 @@ export default function Caja() {
 
   return (
     <>
-      <Barra titulo="Caja" atras={`/c/${slug}/mas`} />
+      <Barra titulo="Caja" atras={`/c/${slug}`} />
       <main className="contenido contenido--columnas" style={{ paddingTop: 14 }}>
         <Aviso>{error}</Aviso>
         {cerrada && (

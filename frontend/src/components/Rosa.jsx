@@ -30,7 +30,9 @@ const bezier = (a, c, b, t) => (1 - t) * (1 - t) * a + 2 * (1 - t) * t * c + t *
 function RosaVuela({ x, y, onFin }) {
   const refs = useRef([]);
   useEffect(() => {
-    const destino = document.querySelector('[data-bolsa]');
+    // El carrito de la barra de arriba; si esa barra quedó fuera de la pantalla, el de la barra temporal.
+    const enVista = (el) => { const q = el.getBoundingClientRect(); return q.width > 0 && q.bottom > 0 && q.top < window.innerHeight; };
+    const destino = [...document.querySelectorAll('[data-bolsa]')].find(enVista) || document.querySelector('[data-bolsa-flotante]');
     const d = destino ? destino.getBoundingClientRect() : { left: window.innerWidth - 40, top: 30, width: 24, height: 24 };
     const x1 = d.left + d.width / 2;
     const y1 = d.top + d.height / 2;

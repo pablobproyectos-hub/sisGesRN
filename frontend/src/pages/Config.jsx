@@ -48,7 +48,7 @@ export default function Config() {
 
   return (
     <>
-      <Barra titulo="Configuración" atras={`/c/${slug}/mas`} />
+      <Barra titulo="Tipos y características" atras={`/c/${slug}/configuracion`} />
       <main className="contenido" style={{ paddingTop: 14 }}>
         <div className="secciones" role="tablist">
           {pestanias.map(([k, t, n]) => (

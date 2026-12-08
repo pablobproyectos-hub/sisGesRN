@@ -6,7 +6,7 @@ import { useCatalogo, useSesion } from '../lib/sesion';
 import { Barra } from '../components/Layout';
 import { Aviso, Chip, Hoja, useTostada } from '../components/Comunes';
 import GrillaCarga, { grillaAPedido } from '../components/GrillaCarga';
-import { IconoBasura, IconoBuscar, IconoMas } from '../components/Iconos';
+import { IconoBasura, IconoBuscar, IconoCerrar, IconoMas } from '../components/Iconos';
 
 /**
  * Compras a proveedores: lo que entra suma stock con su costo, y se anota
@@ -48,7 +48,7 @@ export default function Compras() {
 
   return (
     <>
-      <Barra titulo="Compras" atras={`/c/${slug}/mas`} />
+      <Barra titulo="Compras" atras={`/c/${slug}`} />
       <main className="contenido" style={{ paddingTop: 14 }}>
         <button type="button" className="btn btn--acento btn--ancho btn--grande" onClick={() => setNueva(true)}>
           <IconoMas /> Registrar una compra
@@ -221,15 +221,23 @@ function NuevaCompra({ onCancelar, onListo }) {
   const unidades = renglones.reduce((s, r) => s + r.cantidad, 0);
   const pagoAhora = pagado === null ? total : Number(pagado) || 0;
 
-  const buscar = async (e) => {
-    e.preventDefault();
-    if (!texto.trim()) return;
-    try {
-      setResultados((await api('/modelos', { query: { q: texto.trim(), conStock: '0', limite: 15 } })).resultados);
-    } catch (err) {
-      setError(err.message);
+  const buscar = (e) => e.preventDefault();
+
+  // Los resultados se van filtrando mientras se escribe.
+  useEffect(() => {
+    const q = texto.trim();
+    if (!q) {
+      setResultados(null);
+      return undefined;
     }
-  };
+    let vigente = true;
+    const t = setTimeout(() => {
+      api('/modelos', { query: { q, conStock: '0', limite: 15 } })
+        .then((r) => vigente && setResultados(r.resultados))
+        .catch((err) => vigente && setError(err.message));
+    }, 250);
+    return () => { vigente = false; clearTimeout(t); };
+  }, [texto]);
 
   const crearProveedor = async () => {
     try {
@@ -296,6 +304,11 @@ function NuevaCompra({ onCancelar, onListo }) {
           <form className="buscador" onSubmit={buscar} style={{ marginTop: 10 }}>
             <IconoBuscar />
             <input className="input" type="search" placeholder="Buscar producto (número o nombre)" value={texto} onChange={(e) => setTexto(e.target.value)} enterKeyHint="search" aria-label="Buscar producto" />
+            {texto && (
+              <button type="button" className="icono-btn" aria-label="Borrar búsqueda" onClick={() => setTexto('')}>
+                <IconoCerrar />
+              </button>
+            )}
           </form>
           <p className="muy-tenue" style={{ margin: '6px 4px 0' }}>
             ¿Es un producto nuevo? Primero <Link to={`/c/${slug}/nuevo`}>cargalo</Link> con stock 0 y después volvé acá.

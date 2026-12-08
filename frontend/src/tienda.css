@@ -58,9 +58,9 @@
 .colores__nota { font-size: 0.78rem; font-style: italic; font-family: var(--serif); }
 
 /* ---- Talles: etiquetas de ropa colgadas de un hilo ---- */
-.talles { position: relative; display: flex; flex-wrap: wrap; gap: 10px 16px; padding-top: 18px; }
+.talles { position: relative; display: grid; grid-template-columns: repeat(auto-fit, minmax(78px, 1fr)); gap: 10px 8px; padding-top: 18px; }
 .talles__hilo { position: absolute; left: 0; right: 0; top: 6px; border-top: 1.5px solid var(--tinta); }
-.talle { display: flex; flex-direction: column; align-items: center; width: 56px; }
+.talle { display: flex; flex-direction: column; align-items: center; min-width: 0; }
 .talle__hebra { width: 1.5px; height: 14px; background: var(--tinta); margin-top: -2px; }
 .talle__tag {
   position: relative; width: 56px; height: 70px; padding: 18px 0 0; border: 0; background: var(--tinta); color: var(--tinta);
@@ -81,7 +81,7 @@
 .talle__tag--agotado { cursor: not-allowed; animation: none; rotate: 0deg; }
 .talle__tag--agotado::before { background: linear-gradient(to top right, transparent 47%, var(--tinta) 47% 53%, transparent 53%), #fff; }
 .talle__tag--agotado .talle__letra { color: var(--tinta-3); text-decoration: line-through; }
-.talle__nota { font-size: 0.55rem !important; letter-spacing: 0.1em !important; margin-top: 6px; white-space: nowrap; }
+.talle__nota { font-size: 0.55rem !important; letter-spacing: 0.1em !important; margin-top: 6px; text-align: center; line-height: 1.25; }
 
 .relacionados { margin-top: 64px; padding-top: 28px; border-top: 1px solid var(--tinta); }
 .relacionados h2 { font-size: 1.6rem; margin-bottom: 18px; }
@@ -381,3 +381,18 @@
   .prenda:hover .prenda__foto { box-shadow: 0 18px 30px rgba(0, 0, 0, 0.26), 0 2px 4px rgba(0, 0, 0, 0.12); }
 }
 .prenda__nombre { overflow-wrap: anywhere; }
+
+/* Barra temporal: baja solo mientras la rosa viaja al carrito (cuando la barra de siempre no se ve) */
+.barra-temporal {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 40; pointer-events: none;
+  background: rgba(255, 255, 255, 0.92); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.05), 0 10px 30px rgba(0, 0, 0, 0.12);
+  opacity: 0; clip-path: inset(0 0 100% 0);
+  transition: opacity 0.25s var(--ease), clip-path 0.35s var(--ease);
+}
+.barra-temporal--visible { opacity: 1; clip-path: inset(0 0 -40px 0); pointer-events: auto; }
+.barra-temporal .barra__titulo { font-size: 1.4rem; }
+@media (prefers-reduced-motion: reduce) { .barra-temporal { transition: opacity 0.15s linear; clip-path: none; } }
+
+/* Aviso de redirección al inicio después de comprar */
+.redireccion { display: flex; flex-direction: column; align-items: center; gap: 12px; margin: 14px 0 0; padding: 16px; border-radius: 22px; background: #fff; text-align: center; line-height: 1.35; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.06); }

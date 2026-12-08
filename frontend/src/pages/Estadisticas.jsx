@@ -165,7 +165,7 @@ export default function Estadisticas() {
 
   return (
     <>
-      <Barra titulo="Estadísticas" atras={`/c/${slug}/mas`} />
+      <Barra titulo="Estadísticas" atras={`/c/${slug}`} />
       <main className="contenido" style={{ paddingTop: 12 }}>
         <div className="secciones" role="tablist">
           {PESTANIAS.map(([k, t]) => (

@@ -95,7 +95,7 @@ export default function Pedidos() {
   const visibles = (lista || []).filter((p) => (filtro === 'todos' ? true : filtro === 'activos' ? ['pendiente', 'pagado'].includes(p.estado) : filtro === 'cerrados' ? ['cancelado', 'vencido', 'entregado'].includes(p.estado) : p.estado === filtro));
   return (
     <>
-      <Barra titulo="Pedidos online" atras={`/c/${slug}/mas`} />
+      <Barra titulo="Pedidos online" atras={`/c/${slug}`} />
       <main className="contenido" style={{ paddingTop: 14, paddingBottom: 30 }}>
         <div className="chips chips--fila">
           {[['activos', 'Por atender'], ['pendiente', 'Esperan pago'], ['pagado', 'Para entregar'], ['cerrados', 'Cerrados'], ['todos', 'Todos']].map(([k, t]) => (
