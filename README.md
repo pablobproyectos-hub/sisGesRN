@@ -33,8 +33,7 @@ frontend/   App web instalable (React + Vite), pensada primero para celular
 - Compras a proveedores: suman stock con su costo, deuda y pagos.
 - Estadísticas (ventas, ganancia, medios de pago, horarios, más vendidos,
   stock para reponer y sin movimiento) y cierres semanales y mensuales.
-- Datos del local y medios de pago; tienda pública en `/t/<slug>`.
-- Panel `/admin` del dueño del sistema: alta de comercios, activar módulos.
+- Datos del local y medios de pago; tienda pública en la raíz del sitio (`/`); el panel está en `/panel`.
 - Configuración de tipos, características, talles y colores.
 
 - Usuarios y permisos (Más → Usuarios y permisos): alta de personas con email y
@@ -63,10 +62,10 @@ Requisitos: Node 20+ y PostgreSQL.
    cd backend && npm run dev      # API en http://localhost:3000
    cd frontend && npm run dev     # App en http://localhost:5173
    ```
-5. Entrar a `http://localhost:5173/c/local-demo`. El usuario y la contraseña de
+5. Entrar a `http://localhost:5173/panel` (con `VITE_COMERCIO_SLUG=local-demo` en `frontend/.env.local`). El usuario y la contraseña de
    la demo están en `backend/src/scripts/cargarDemo.js`.
 
-**Desde el celular** (mismo wifi): abrir `http://<IP-de-la-PC>:5173/c/local-demo`.
+**Desde el celular** (mismo wifi): abrir `http://<IP-de-la-PC>:5173/panel`.
 La cámara para escanear QR dentro de la app necesita HTTPS; mientras tanto, la
 cámara común del celular abre el QR de la etiqueta y lleva a la ficha.
 
@@ -79,11 +78,9 @@ npm test                    # tests (usan la base sisges_test, que se vacía)
 npm run migracion:estado    # migraciones aplicadas / pendientes
 npm run crear-comercio -- "Nombre" slug email "contraseña" Talle Color
 npm run build:frontend      # compila el frontend dentro de backend/public
-npm run admin:hash -- "contraseña larga"   # hash para ADMIN_PASSWORD_HASH
+npm run resetear-clave -- email "nueva contraseña"   # si se pierde la clave
 ```
 
-**Panel `/admin`**: solo existe si están `ADMIN_EMAIL` y `ADMIN_PASSWORD_HASH`
-en el `.env` (ver `.env.example`). Sin ellas responde 404.
 
 **Fotos en la nube**: con `ALMACENAMIENTO=s3` y las variables `S3_*` las fotos
 van a Cloudflare R2, AWS S3 o cualquier servicio compatible; si no, quedan en disco.

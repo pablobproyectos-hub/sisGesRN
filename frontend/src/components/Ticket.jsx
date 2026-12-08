@@ -45,7 +45,7 @@ const Punteado = ({ children, valor, fuerte }) => (
  * Usa los datos reales del pedido que devuelve el servidor. Cada prenda lleva a su producto.
  */
 export default function Ticket({ pedido, slug, alIr, grande = false }) {
-  const url = `${window.location.origin}/t/${slug}/pedido/${pedido.token}`;
+  const url = `${window.location.origin}/pedido/${pedido.token}`;
   return (
     <article className={`ticket${grande ? ' ticket--grande' : ''}`} aria-label={`Ticket del pedido ${pedido.numero}`}>
       <header className="ticket__cabeza">
@@ -59,7 +59,7 @@ export default function Ticket({ pedido, slug, alIr, grande = false }) {
       <ul className="ticket__items">
         {pedido.items.map((i) => (
           <li key={i.codigo}>
-            <Link to={`/t/${slug}/p/${i.codigoModelo}`} onClick={alIr} className="ticket__item">
+            <Link to={`/p/${i.codigoModelo}`} onClick={alIr} className="ticket__item">
               {i.foto ? <img src={i.foto} alt="" className="ticket__mini" /> : <span className="ticket__mini ticket__mini--vacia" />}
               <span className="ticket__item-texto">
                 <Punteado valor={plata(i.subtotal)}>{i.descripcion}</Punteado>

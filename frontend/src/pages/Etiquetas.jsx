@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useParams } from '../lib/ruta';
 import { QRCodeSVG } from 'qrcode.react';
 import Logo from '../components/Logo';
 import { api } from '../lib/api';
@@ -129,7 +130,7 @@ export default function Etiquetas() {
   const conHuecos = [...Array.from({ length: etiquetas.length ? salto : 0 }, () => null), ...etiquetas];
   const hojas = [];
   for (let i = 0; i < conHuecos.length; i += porHoja) hojas.push(conHuecos.slice(i, i + porHoja));
-  const urlQr = (codigo) => `${window.location.origin}/c/${slug}/p/${encodeURIComponent(codigo)}`;
+  const urlQr = (codigo) => `${window.location.origin}/panel/p/${encodeURIComponent(codigo)}`;
   const ejemplo = items[0]?.codigo || '0147-MN';
 
   const estiloHoja = {
@@ -349,7 +350,7 @@ export default function Etiquetas() {
               <strong>Ver la prenda al instante.</strong> Con el celular del local (con la sesión iniciada) apuntás la cámara al QR y se abre la ficha: precio actual, stock de cada talle y color, dónde está guardada y el historial. Desde ahí la sumás a la venta.
             </li>
             <li>
-              <strong>Vender más rápido.</strong> En <Link to={`/c/${slug}/vender`}>Vender</Link>, el botón del QR abre la cámara: escaneás y la prenda se agrega directo al carrito, sin escribir nada.
+              <strong>Vender más rápido.</strong> En <Link to={`/panel/vender`}>Vender</Link>, el botón del QR abre la cámara: escaneás y la prenda se agrega directo al carrito, sin escribir nada.
             </li>
             <li>
               <strong>Que la vea un cliente.</strong>{' '}

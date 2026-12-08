@@ -1,6 +1,7 @@
 import { ENTREGAS } from '../lib/entregas';
 import { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useParams } from '../lib/ruta';
 import { api } from '../lib/api';
 import { plata } from '../lib/formato';
 import { useBolsa } from '../lib/bolsa';
@@ -39,7 +40,7 @@ function Prenda({ item, slug, indice, alQuitar, alCambiar }) {
       <div className="prenda__colgada">
         <div className="prenda__lado">
           <Percha />
-          <Link to={`/t/${slug}/p/${item.modelo}`} className="prenda__foto" aria-label={`Ver ${item.nombre}`}>
+          <Link to={`/p/${item.modelo}`} className="prenda__foto" aria-label={`Ver ${item.nombre}`}>
             {item.foto ? <img src={item.foto} alt="" /> : <span className="rotulo">Sin foto</span>}
           </Link>
         </div>
@@ -70,7 +71,7 @@ export function Carrito() {
       <main className="contenido contenido--ancho" style={{ paddingTop: 14, paddingBottom: 40 }}>
         <h1 className="carrito__titulo">Tu <em>carrito</em></h1>
         {items.length === 0 ? (
-          <EstadoVacio icono={<IconoCarrito />} titulo="Todavía no colgaste nada" accion={<Link className="btn btn--primario" to={`/t/${slug}`}>Ver prendas</Link>}>
+          <EstadoVacio icono={<IconoCarrito />} titulo="Todavía no colgaste nada" accion={<Link className="btn btn--primario" to={`/`}>Ver prendas</Link>}>
             Cuando agregues una prenda, la vas a ver colgada acá.
           </EstadoVacio>
         ) : (
@@ -88,8 +89,8 @@ export function Carrito() {
               <p className="muy-tenue">{bolsa.cantidad} {bolsa.cantidad === 1 ? 'prenda' : 'prendas'} · retiro en el local</p>
             </div>
             <div className="botonera">
-              <Link className="btn" to={`/t/${slug}`}>Seguir mirando</Link>
-              <Link className="btn btn--primario" to={`/t/${slug}/pedido`}>Finalizar pedido</Link>
+              <Link className="btn" to={`/`}>Seguir mirando</Link>
+              <Link className="btn btn--primario" to={`/pedido`}>Finalizar pedido</Link>
             </div>
           </>
         )}
@@ -120,7 +121,7 @@ export function Pedido() {
     try {
       const p = await api(`/c/${slug}/tienda/pedidos`, { metodo: 'POST', datos: { cliente, nota, items: items.map((i) => ({ codigo: i.codigo, cantidad: i.cantidad })) } });
       bolsa.vaciar();
-      navegar(`/t/${slug}/pedido/${p.token}`, { replace: true, state: { nuevo: true } });
+      navegar(`/pedido/${p.token}`, { replace: true, state: { nuevo: true } });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -139,7 +140,7 @@ export function Pedido() {
       <main className="contenido contenido--ancho" style={{ paddingTop: 14, paddingBottom: 40 }}>
         <h1 className="carrito__titulo">Finalizar <em>pedido</em></h1>
         {items.length === 0 ? (
-          <EstadoVacio icono={<IconoCarrito />} titulo="Tu carrito está vacío" accion={<Link className="btn btn--primario" to={`/t/${slug}`}>Ver prendas</Link>}>Agregá algo para armar tu pedido.</EstadoVacio>
+          <EstadoVacio icono={<IconoCarrito />} titulo="Tu carrito está vacío" accion={<Link className="btn btn--primario" to={`/`}>Ver prendas</Link>}>Agregá algo para armar tu pedido.</EstadoVacio>
         ) : (
           <form className="pedido" onSubmit={confirmar}>
             <div className="pedido__datos">
@@ -195,7 +196,7 @@ export function Pedido() {
               <div className="pedido__total"><span>Total</span><strong className="num">{plata(total)}</strong></div>
               <Aviso>{error}</Aviso>
               <button className="btn btn--primario btn--ancho btn--grande pedido__confirmar" disabled={enviando}>{enviando ? 'Confirmando…' : 'Confirmar pedido'}</button>
-              <Link className="pedido__volver" to={`/t/${slug}/carrito`}>Volver al carrito</Link>
+              <Link className="pedido__volver" to={`/carrito`}>Volver al carrito</Link>
             </aside>
           </form>
         )}
@@ -233,7 +234,7 @@ export function PedidoTicket() {
   useEffect(() => {
     if (segundos === null || !p || esperaPago || grande || pregunta) return undefined;
     if (segundos <= 0) {
-      navegar(`/t/${slug}`, { replace: true });
+      navegar(`/`, { replace: true });
       return undefined;
     }
     const t = setTimeout(() => setSegundos((n) => n - 1), 1000);
@@ -272,7 +273,7 @@ export function PedidoTicket() {
                 <a className="btn" href={linkWhatsapp(c.whatsapp, `¡Hola! Hice el pedido N° ${p.numero}. ${window.location.href}`)} target="_blank" rel="noreferrer"><IconoWhatsapp /> Avisar al local</a>
               )}
               
-              <Link className="btn" to={`/t/${slug}`}>Volver a la tienda</Link>
+              <Link className="btn" to={`/`}>Volver a la tienda</Link>
               {p.estado === 'pendiente' && <button type="button" className="btn btn--peligro" onClick={() => setPregunta(true)}>Cancelar pedido</button>}
             </div>
           </>

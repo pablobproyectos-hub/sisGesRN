@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { useParams } from '../lib/ruta';
 import { api } from '../lib/api';
 import { fechaISO, plata } from '../lib/formato';
 import { useSesion } from '../lib/sesion';
@@ -70,7 +71,7 @@ export default function Clientes() {
     <>
       <Barra
         titulo="Cuentas corrientes"
-        atras={`/c/${slug}`}
+        atras={`/panel`}
         acciones={
           <button type="button" className="btn btn--chico btn--primario" onClick={() => setNuevo(true)}>
             + Cliente
@@ -116,7 +117,7 @@ export default function Clientes() {
           <ul className="lista tarjeta lista--tarjeta seccion">
             {datos.clientes.map((c) => (
               <li key={c.id}>
-                <button type="button" className="fila-boton" onClick={() => navegar(`/c/${slug}/clientes/${c.id}`)}>
+                <button type="button" className="fila-boton" onClick={() => navegar(`/panel/clientes/${c.id}`)}>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div className="una-linea" style={{ fontWeight: 600 }}>
                       {c.nombre}
@@ -139,7 +140,7 @@ export default function Clientes() {
           onCerrar={() => setNuevo(false)}
           onGuardar={async (d) => {
             const c = await api('/clientes', { metodo: 'POST', datos: d });
-            navegar(`/c/${slug}/clientes/${c.id}`);
+            navegar(`/panel/clientes/${c.id}`);
           }}
         />
       )}
@@ -175,7 +176,7 @@ export function FichaCliente() {
 
   return (
     <>
-      <Barra titulo={c ? c.nombre : 'Cliente'} atras={`/c/${slug}/clientes`} />
+      <Barra titulo={c ? c.nombre : 'Cliente'} atras={`/panel/clientes`} />
       <main className="contenido" style={{ paddingTop: 14 }}>
         <Aviso>{error}</Aviso>
         {!c && !error && <div className="cargando">Cargando…</div>}
@@ -228,7 +229,7 @@ export function FichaCliente() {
               <button type="button" className="btn btn--acento btn--grande" style={{ flexBasis: '100%' }} onClick={() => setHoja('pago')}>
                 Registrar pago
               </button>
-              <Link className="btn" to={`/c/${slug}/clientes/${id}/estado`}>
+              <Link className="btn" to={`/panel/clientes/${id}/estado`}>
                 Estado de cuenta
               </Link>
               <button type="button" className="btn" onClick={() => setHoja('prenda')}>

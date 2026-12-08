@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
+import { useParams } from '../lib/ruta';
 import { api } from '../lib/api';
 import { useSesion } from '../lib/sesion';
 import { Aviso } from '../components/Comunes';
@@ -24,7 +25,7 @@ export default function Login() {
   }, [slug]);
 
   if (sesion && sesion.comercio.slug === slug) {
-    return <Navigate to={location.state?.desde || `/c/${slug}`} replace />;
+    return <Navigate to={location.state?.desde || `/panel`} replace />;
   }
 
   const enviar = async (e) => {
@@ -71,7 +72,7 @@ export default function Login() {
             </button>
             {comercio?.tienda && (
               <p className="muy-tenue" style={{ textAlign: 'center', margin: '16px 0 0' }}>
-                ¿Sos cliente? <Link to={`/t/${slug}`}>Mirá el catálogo</Link>
+                ¿Sos cliente? <Link to={`/`}>Mirá el catálogo</Link>
               </p>
             )}
           </>

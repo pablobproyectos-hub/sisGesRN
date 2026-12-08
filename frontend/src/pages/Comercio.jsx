@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams } from '../lib/ruta';
 import { api } from '../lib/api';
 import { useSesion } from '../lib/sesion';
 import { Barra } from '../components/Layout';
@@ -18,7 +18,7 @@ export default function Comercio() {
   const [guardando, setGuardando] = useState(false);
   const [tostada, avisar] = useTostada();
   const tienda = Boolean(sesion.funcionalidades.tienda_online);
-  const urlTienda = `${window.location.origin}/t/${slug}`;
+  const urlTienda = `${window.location.origin}/`;
 
   const cargarMedios = () => api('/medios-pago', { query: { todos: 1 } }).then(setMedios);
   const cargarCuentas = () => api('/cuentas-destino', { query: { todas: 1 } }).then(setCuentas);
@@ -72,7 +72,7 @@ export default function Comercio() {
 
   return (
     <>
-      <Barra titulo="Datos del local" atras={`/c/${slug}/configuracion`} />
+      <Barra titulo="Datos del local" atras={`/panel/configuracion`} />
       <main className="contenido contenido--columnas" style={{ paddingTop: 14, paddingBottom: 30 }}>
         <Aviso>{error}</Aviso>
         <section className="tarjeta">
@@ -86,7 +86,7 @@ export default function Comercio() {
                 {urlTienda}
               </div>
               <div className="botonera">
-                <a className="btn" href={`/t/${slug}`} target="_blank" rel="noreferrer">
+                <a className="btn" href={`/`} target="_blank" rel="noreferrer">
                   Ver la tienda
                 </a>
                 <button

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams } from '../lib/ruta';
 import { api } from '../lib/api';
 import { fechaHora, plata } from '../lib/formato';
 import { useSesion } from '../lib/sesion';
@@ -29,7 +29,7 @@ export default function Caja() {
 
   return (
     <>
-      <Barra titulo="Caja" atras={`/c/${slug}`} />
+      <Barra titulo="Caja" atras={`/panel`} />
       <main className="contenido contenido--columnas" style={{ paddingTop: 14 }}>
         <Aviso>{error}</Aviso>
         {cerrada && (

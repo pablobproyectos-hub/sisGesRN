@@ -37,7 +37,7 @@ describe('login y sesión', () => {
     expect(res.status).toBe(200);
     expect(res.body.comercio.slug).toBe('local-a');
     expect(res.body.usuario.permisos).toContain('cambiar_precios');
-    expect(res.body.funcionalidades.tienda_online).toBe(false);
+    expect(res.body.funcionalidades.tienda_online).toBe(true);
   });
 
   test('contraseña incorrecta: 401', async () => {

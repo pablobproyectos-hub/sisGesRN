@@ -25,7 +25,7 @@ export default function ResumenHoy({ slug }) {
   return (
     <div className="hoy">
       {ventas && (
-        <Link to={`/c/${slug}/estadisticas`} className="hoy__parte hoy__parte--ventas">
+        <Link to={`/panel/estadisticas`} className="hoy__parte hoy__parte--ventas">
           <span className="hoy__rotulo">Vendido hoy</span>
           <strong className="hoy__valor num">{plata(ventas.total)}</strong>
           <span className="hoy__detalle">
@@ -35,7 +35,7 @@ export default function ResumenHoy({ slug }) {
         </Link>
       )}
       {caja && (
-        <Link to={`/c/${slug}/caja`} className="hoy__parte hoy__parte--caja">
+        <Link to={`/panel/caja`} className="hoy__parte hoy__parte--caja">
           <span className="hoy__rotulo">Caja</span>
           <span className={`badge ${caja.abierta ? 'badge--ok' : ''}`}>
             {caja.abierta && <span className="hoy__punto" aria-hidden="true" />}

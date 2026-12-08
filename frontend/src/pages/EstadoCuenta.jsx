@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams } from '../lib/ruta';
 import { api } from '../lib/api';
 import { plata } from '../lib/formato';
 import { Barra } from '../components/Layout';
@@ -37,7 +37,7 @@ export default function EstadoCuenta() {
     <>
       <Barra
         titulo="Estado de cuenta"
-        atras={`/c/${slug}/clientes/${id}`}
+        atras={`/panel/clientes/${id}`}
         acciones={
           e && (
             <button type="button" className="btn btn--chico btn--primario" onClick={() => window.print()}>

@@ -2,13 +2,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
 import PapelRasgado, { FiltroRasgon } from './PapelRasgado';
 import Logo from './Logo';
+import { esRutaTienda } from '../lib/ruta';
 
 const CLAVE_INTRO = 'rn_intro';
 
 const sinMovimiento = () => typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** La intro y las transiciones de papel son SOLO de la tienda online; el panel queda simple. */
-const esInicio = (p) => /^\/t\/[^/]+\/?$/.test(p);
+const esInicio = (p) => p === '/';
 
 /** Hoja de bienvenida: una vez por sesión. Se rasga sola, enseguida (tocar también la abre) y deja ver la página, que ya cargó. */
 export function Intro() {
@@ -64,7 +65,7 @@ export function TransicionRuta() {
     if (anterior.current === pathname) return;
     const vengo = anterior.current;
     anterior.current = pathname;
-    if (!pathname.startsWith('/t/') || !vengo.startsWith('/t/')) return; // solo dentro de la tienda
+    if (!esRutaTienda(pathname) || !esRutaTienda(vengo)) return; // solo dentro de la tienda
     if (document.documentElement.classList.contains('intro-abierta')) return;
     let direccion = 'h';
     if (tipo === 'POP') direccion = 'v';
