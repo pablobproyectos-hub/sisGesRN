@@ -2,10 +2,9 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useSesion } from '../lib/sesion';
-import { Barra } from '../components/Layout';
-import { IconoAjustes, IconoCaja, IconoCarrito, IconoClientes, IconoEstrella, IconoHistorial, IconoEtiqueta, IconoGrafico, IconoLlave, IconoMas, IconoPercha, IconoProveedor, IconoSalir, IconoUbicacion } from '../components/Iconos';
+import { IconoAjustes, IconoCaja, IconoCarrito, IconoCerrar, IconoClientes, IconoEtiqueta, IconoGrafico, IconoHistorial, IconoMas, IconoProveedor, IconoSalir } from './Iconos';
 
-function Opcion({ a, href, icono, texto, ayuda, extra }) {
+export function Opcion({ a, href, icono, texto, ayuda, extra, onIr }) {
   const contenido = (
     <>
       <span className="menu-item__icono">{icono}</span>
@@ -22,13 +21,14 @@ function Opcion({ a, href, icono, texto, ayuda, extra }) {
       {contenido}
     </a>
   ) : (
-    <Link className="menu-item" to={a}>
+    <Link className="menu-item" to={a} onClick={onIr}>
       {contenido}
     </Link>
   );
 }
 
-export default function Mas() {
+/** Menú con todas las pantallas: sale desde la izquierda (botón de arriba a la izquierda en el celular). */
+export default function MenuPantallas({ onCerrar }) {
   const { slug } = useParams();
   const { sesion, salir, puede } = useSesion();
   const base = `/c/${slug}`;
@@ -36,17 +36,27 @@ export default function Mas() {
   useEffect(() => {
     if (puede('vender')) api('/hoy').then((h) => setCaja(h.caja)).catch(() => {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const tecla = (e) => e.key === 'Escape' && onCerrar();
+    document.addEventListener('keydown', tecla);
+    return () => document.removeEventListener('keydown', tecla);
+  }, [onCerrar]);
+
+  // La pantalla de atrás no se mueve mientras el menú está abierto.
+  useEffect(() => {
+    const antes = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = antes; };
+  }, []);
 
   const grupos = [
     {
       titulo: 'Atajos',
-      soloCelular: true,
       opciones: [
         puede('vender') && { a: `${base}/vender`, icono: <IconoCarrito />, texto: 'Vender', ayuda: 'Armar una venta y cobrar' },
         { a: `${base}/nuevo`, icono: <IconoMas />, texto: 'Cargar un producto', ayuda: 'Fotos, precio y cantidades' },
         { a: `${base}/etiquetas`, icono: <IconoEtiqueta />, texto: 'Etiquetas', ayuda: 'Imprimir etiquetas con QR' },
         puede('ver_estadisticas') && { a: `${base}/estadisticas`, icono: <IconoGrafico />, texto: 'Estadísticas', ayuda: 'Ventas, ganancia y cierres' },
-        puede('ver_productos') && { a: `${base}/productos-stock`, icono: <IconoPercha />, texto: 'Productos y stock', ayuda: 'Lo más vendido y cuánto queda de cada cosa' },
       ],
     },
     {
@@ -69,63 +79,38 @@ export default function Mas() {
     {
       titulo: 'Tu local',
       opciones: [
-        puede('configurar_comercio') && { a: `${base}/comercio`, icono: <IconoUbicacion />, texto: 'Datos del local y formas de pago', ayuda: 'Cuentas para transferencias, WhatsApp, tienda online' },
-        puede('configurar_catalogo') && { a: `${base}/config`, icono: <IconoAjustes />, texto: 'Tipos, características, talles y colores', ayuda: 'Cómo se ordenan tus productos' },
-        puede('gestionar_usuarios') && { a: `${base}/usuarios`, icono: <IconoLlave />, texto: 'Usuarios y permisos', ayuda: 'Quién entra al sistema y qué puede hacer' },
-        sesion.funcionalidades.tienda_online && { href: `/t/${slug}`, icono: <IconoEstrella />, texto: 'Ver la tienda online', ayuda: 'Lo que ven tus clientes' },
+        (puede('configurar_comercio') || puede('configurar_catalogo') || puede('gestionar_usuarios') || sesion.funcionalidades.tienda_online) && { a: `${base}/configuracion`, icono: <IconoAjustes />, texto: 'Configuración', ayuda: 'Datos del local, catálogo, usuarios y tienda online' },
       ],
     },
   ]
     .map((g) => ({ ...g, opciones: g.opciones.filter(Boolean) }))
     .filter((g) => g.opciones.length);
 
-  const iniciales = sesion.comercio.nombre
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((p) => p[0])
-    .join('')
-    .toUpperCase();
+  const iniciales = sesion.comercio.nombre.split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase();
 
   return (
-    <>
-      <Barra titulo="Más" />
-      <main className="contenido" style={{ paddingTop: 14 }}>
-        <div className="perfil tarjeta">
-          <span className="perfil__avatar" aria-hidden="true">
-            {iniciales}
-          </span>
-          <div style={{ minWidth: 0 }}>
-            <strong className="una-linea" style={{ display: 'block' }}>
-              {sesion.comercio.nombre}
-            </strong>
-            <div className="tenue una-linea">
-              {sesion.usuario.nombre} · {sesion.usuario.rol}
-            </div>
+    <div className="menu-pantallas" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onCerrar()}>
+      <aside className="menu-pantallas__panel" role="dialog" aria-modal="true" aria-label="Pantallas">
+        <div className="menu-pantallas__cabeza">
+          <span className="perfil__avatar" aria-hidden="true">{iniciales}</span>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <strong className="una-linea" style={{ display: 'block' }}>{sesion.comercio.nombre}</strong>
+            <div className="tenue una-linea">{sesion.usuario.nombre} · {sesion.usuario.rol}</div>
           </div>
+          <button type="button" className="icono-btn" aria-label="Cerrar menú" onClick={onCerrar}><IconoCerrar /></button>
         </div>
-
         {grupos.map((g) => (
-          <nav key={g.titulo} className={`seccion${g.soloCelular ? ' solo-celular' : ''}`} aria-label={g.titulo}>
+          <nav key={g.titulo} className="seccion" aria-label={g.titulo}>
             <h2 className="rotulo-seccion">{g.titulo}</h2>
             <div className="menu-grupo">
-              {g.opciones.map((o) => (
-                <Opcion key={o.a || o.href} {...o} />
-              ))}
+              {g.opciones.map((o) => <Opcion key={o.a || o.href} {...o} onIr={onCerrar} />)}
             </div>
           </nav>
         ))}
-
-        <section className="seccion">
-          <h2 className="rotulo-seccion">Tenerla como app</h2>
-          <p className="tenue tarjeta" style={{ margin: 0 }}>
-            En el celular, abrí el menú del navegador y elegí <strong>“Agregar a la pantalla de inicio”</strong> (o “Instalar app”). Queda con su ícono, como cualquier aplicación. Se puede usar en varios celulares a la vez.
-          </p>
-        </section>
-
         <button type="button" className="btn btn--ancho btn--peligro seccion" onClick={salir}>
-          <IconoSalir /> Cerrar sesión en este celular
+          <IconoSalir /> Cerrar sesión
         </button>
-      </main>
-    </>
+      </aside>
+    </div>
   );
 }

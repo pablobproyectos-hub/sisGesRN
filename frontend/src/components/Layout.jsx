@@ -4,6 +4,7 @@ import { useSesion } from '../lib/sesion';
 import Logo from './Logo';
 import { useCarrito } from '../lib/carrito';
 import { usePedidosPorAtender } from '../lib/pedidosNuevos';
+import MenuPantallas from './MenuPantallas';
 import { IconoAtras, IconoCaja, IconoCarrito, IconoClientes, IconoEtiqueta, IconoGrafico, IconoMas, IconoMenu, IconoPercha, IconoProveedor, IconoTipos } from './Iconos';
 
 /** Barra superior: botón atrás opcional, título y acciones a la derecha. */
@@ -17,6 +18,9 @@ export function Barra({ titulo, atras, acciones }) {
   return (
     <header className="barra">
       <div className="barra__fila">
+        <button type="button" className="icono-btn barra__menu" aria-label="Abrir menú de pantallas" onClick={() => window.dispatchEvent(new Event('rn-abrir-menu'))}>
+          <IconoMenu />
+        </button>
         {atras && (
           <button type="button" className="icono-btn" aria-label="Volver" onClick={() => (window.history.length > 1 ? navegar(-1) : navegar(atras))}>
             <IconoAtras />
@@ -57,6 +61,13 @@ function AvisoSinConexion() {
 export default function Layout() {
   const { slug } = useParams();
   const { pathname } = useLocation();
+  const [menu, setMenu] = useState(false);
+  useEffect(() => {
+    const abrir = () => setMenu(true);
+    window.addEventListener('rn-abrir-menu', abrir);
+    return () => window.removeEventListener('rn-abrir-menu', abrir);
+  }, []);
+  useEffect(() => setMenu(false), [pathname]);
   // Al cambiar de pantalla se vuelve arriba (como en una app nativa).
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -65,21 +76,25 @@ export default function Layout() {
   const { sesion, puede } = useSesion();
   const base = `/c/${slug}`;
   const pedidos = usePedidosPorAtender();
-  // Celular: solo lo esencial (Productos, Pedidos, Clientes y Más). Computadora: menú lateral completo.
+  // Celular: solo lo esencial (Productos, Pedidos, Clientes y Productos y stock; el resto, en el menú de arriba a la izquierda). Computadora: menú lateral completo.
   const items = [
     { a: base, texto: 'Productos', icono: <IconoPercha />, exacto: true },
-    { a: `${base}/vender`, texto: 'Vender', icono: <IconoCarrito />, globo: cantidadTotal, escritorio: true },
+    ...(puede('vender') ? [{ a: `${base}/vender`, texto: 'Vender', icono: <IconoCarrito />, globo: cantidadTotal, medio: true }] : []),
     { a: `${base}/nuevo`, texto: 'Cargar', icono: <IconoMas />, escritorio: true },
     { a: `${base}/etiquetas`, texto: 'Etiquetas', icono: <IconoEtiqueta />, escritorio: true },
     ...(pedidos.activo ? [{ a: `${base}/pedidos`, texto: 'Pedidos', icono: <IconoCaja />, globo: pedidos.total }] : []),
     ...(puede('cuentas_corrientes') ? [{ a: `${base}/clientes`, texto: 'Clientes', icono: <IconoClientes /> }] : []),
     ...(puede('ver_estadisticas') ? [{ a: `${base}/estadisticas`, texto: 'Estadísticas', icono: <IconoGrafico />, escritorio: true }] : []),
-    ...(puede('ver_productos') ? [{ a: `${base}/productos-stock`, texto: 'Productos y stock', icono: <IconoPercha />, escritorio: true }] : []),
+    ...(puede('ver_productos') ? [{ a: `${base}/productos-stock`, texto: 'Productos y stock', corto: 'Stock', icono: <IconoGrafico /> }] : []),
     ...(puede('registrar_compras') ? [{ a: `${base}/proveedores`, texto: 'Proveedores', icono: <IconoProveedor />, escritorio: true }] : []),
     ...(puede('configurar_catalogo') ? [{ a: `${base}/config`, texto: 'Tipos y características', icono: <IconoTipos />, escritorio: true }] : []),
-    { a: `${base}/mas`, texto: 'Más', icono: <IconoMenu /> },
   ];
-  const columnasCelular = items.filter((i) => !i.escritorio).length;
+  // Celular: Vender va en el medio de la barra; el resto se reparte a los costados.
+  const delCelular = items.filter((i) => !i.escritorio && !i.medio);
+  const vender = items.find((i) => i.medio);
+  const columnasCelular = delCelular.length + (vender ? 1 : 0);
+  const ordenCelular = new Map(delCelular.map((i, n) => [i.a, vender && n >= Math.floor(columnasCelular / 2) ? n + 1 : n]));
+  if (vender) ordenCelular.set(vender.a, Math.floor(columnasCelular / 2));
   return (
     <div className="app">
       <AvisoSinConexion />
@@ -93,14 +108,20 @@ export default function Layout() {
         </div>
         <div className="nav__fila" style={{ '--columnas': columnasCelular }}>
           {items.map((i) => (
-            <NavLink key={i.a} to={i.a} end={i.exacto} className={({ isActive }) => [isActive ? 'activo' : '', i.escritorio ? 'nav__escritorio' : ''].filter(Boolean).join(' ') || undefined}>
+            <NavLink key={i.a} to={i.a} end={i.exacto} style={{ '--o': ordenCelular.get(i.a) }} className={({ isActive }) => [isActive ? 'activo' : '', i.escritorio ? 'nav__escritorio' : '', i.medio ? 'nav__medio' : ''].filter(Boolean).join(' ') || undefined}>
               {i.icono}
-              {i.texto}
+              <span className="nav__largo">{i.texto}</span>
+              <span className="nav__corto" aria-hidden="true">{i.corto || i.texto}</span>
               {i.globo > 0 && <span className="nav__globo">{i.globo}</span>}
             </NavLink>
           ))}
+          <button type="button" className="nav__escritorio nav__mas" onClick={() => setMenu(true)}>
+            <IconoMenu />
+            Más
+          </button>
         </div>
       </nav>
+      {menu && <MenuPantallas onCerrar={() => setMenu(false)} />}
     </div>
   );
 }

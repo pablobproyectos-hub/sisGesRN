@@ -2,7 +2,7 @@ const { QueryTypes } = require('sequelize');
 const { sequelize, Comercio, Caracteristica, OpcionCaracteristica, ValorAtributo } = require('../models');
 const { conComercio } = require('../utils/scopeComercio');
 const { normalizarCodigo } = require('../utils/codigos');
-const { sinAcentos } = require('../utils/texto');
+const { sinAcentos, contienePalabras } = require('../utils/texto');
 const { listaIds } = require('../utils/ids');
 const almacenamiento = require('./almacenamiento');
 
@@ -25,7 +25,7 @@ const almacenamiento = require('./almacenamiento');
  * a SQL sin cambiar la API.
  */
 
-async function cargarDatos(comercioId) {
+async function cargarDatos(comercioId, nombreOpcion = new Map()) {
   const [modelos, variantes, opcionesModelo, fotos] = await Promise.all([
     sequelize.query(
       `SELECT m.id, m.numero, m.nombre, m."tipoId", m.precio, m.ubicacion, t.nombre AS "tipoNombre"
@@ -58,6 +58,11 @@ async function cargarDatos(comercioId) {
   );
   for (const v of variantes) porModelo.get(v.modeloId)?.variantes.push(v);
   for (const o of opcionesModelo) porModelo.get(o.modeloId)?.opciones.add(o.opcionId);
+  // Las opciones (ej. "Manga larga") también se buscan por palabra.
+  for (const m of porModelo.values()) {
+    const nombres = [...m.opciones].map((id) => nombreOpcion.get(id)).filter(Boolean);
+    if (nombres.length) m.texto += ` ${sinAcentos(nombres.join(' '))}`;
+  }
   for (const f of fotos) {
     const m = porModelo.get(f.modeloId);
     if (m) m.foto = almacenamiento.url(f.clave);
@@ -116,7 +121,7 @@ function buscar(modelos, filtros, grupoOpcion) {
     if (!texto) return true;
     if (texto.tipo === 'numero') return m.numero === texto.numero;
     if (texto.tipo === 'codigo') return m.variantes.some((v) => v.codigoBusqueda === texto.codigo);
-    return texto.palabras.every((p) => m.texto.includes(p));
+    return contienePalabras(m.texto, texto.palabras);
   };
   const pasaPrecio = (m) =>
     (filtros.precioMin === null || m.precio >= filtros.precioMin) && (filtros.precioMax === null || m.precio <= filtros.precioMax);
@@ -181,12 +186,12 @@ function buscar(modelos, filtros, grupoOpcion) {
 
 async function buscarModelos(comercioId, query) {
   const filtros = leerFiltros(query);
-  const [comercio, modelos, caracteristicas, opciones] = await Promise.all([
+  const [comercio, caracteristicas, opciones] = await Promise.all([
     Comercio.findByPk(comercioId),
-    cargarDatos(comercioId),
     Caracteristica.findAll({ where: conComercio(comercioId) }),
     OpcionCaracteristica.findAll({ where: conComercio(comercioId) }),
   ]);
+  const modelos = await cargarDatos(comercioId, new Map(opciones.map((o) => [o.id, o.nombre])));
   const multiple = new Map(caracteristicas.map((c) => [c.id, c.multiple]));
   const grupoOpcion = new Map(opciones.map((o) => [o.id, { caracteristicaId: o.caracteristicaId, multiple: multiple.get(o.caracteristicaId) }]));
 

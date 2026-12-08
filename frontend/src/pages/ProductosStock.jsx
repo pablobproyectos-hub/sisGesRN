@@ -5,7 +5,7 @@ import { fechaHora, fechaISO, plata } from '../lib/formato';
 import { useSesion } from '../lib/sesion';
 import { Barra } from '../components/Layout';
 import { Aviso, Chip, EstadoVacio } from '../components/Comunes';
-import { IconoBuscar, IconoPercha } from '../components/Iconos';
+import { IconoBuscar, IconoCerrar, IconoPercha } from '../components/Iconos';
 
 /**
  * Productos y stock: lo que más se vende y cuánto queda de cada cosa, a un toque.
@@ -33,7 +33,7 @@ export default function ProductosStock() {
   const cambiar = (v) => setParams(v === 'vendidos' ? {} : { ver: v }, { replace: true });
   return (
     <>
-      <Barra titulo="Productos y stock" atras={`/c/${slug}/mas`} />
+      <Barra titulo="Productos y stock" atras={`/c/${slug}`} />
       <main className="contenido" style={{ paddingTop: 12 }}>
         {veVentas && (
           <div className="secciones" role="tablist">
@@ -142,6 +142,11 @@ function StockBuscable({ slug, verCostos }) {
       <form className="buscador" style={{ marginTop: 14 }} onSubmit={(e) => e.preventDefault()}>
         <IconoBuscar />
         <input className="input" type="search" placeholder="Buscar producto, código o tipo" aria-label="Buscar en el stock" value={texto} onChange={(e) => setTexto(e.target.value)} />
+        {texto && (
+          <button type="button" className="icono-btn" aria-label="Borrar búsqueda" onClick={() => setTexto('')}>
+            <IconoCerrar />
+          </button>
+        )}
       </form>
       <div className="chips chips--fila" style={{ marginTop: 10 }}>
         <Chip activo={filtro === 'todos'} onClick={() => setFiltro('todos')}>Todos</Chip>

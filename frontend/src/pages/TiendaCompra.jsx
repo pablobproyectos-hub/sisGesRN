@@ -1,6 +1,6 @@
 import { ENTREGAS } from '../lib/entregas';
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { plata } from '../lib/formato';
 import { useBolsa } from '../lib/bolsa';
@@ -204,6 +204,8 @@ export function Pedido() {
   );
 }
 
+const SEGUNDOS_AL_INICIO = 15;
+
 /** Pantalla del ticket: se "imprime" saliendo de la impresora y se amplía al tocarlo. */
 export function PedidoTicket() {
   const { slug, token } = useParams();
@@ -222,6 +224,22 @@ export function PedidoTicket() {
   };
   const pagoUrl = p?.pagoUrl;
   const c = info?.comercio;
+
+  // Recién terminada la compra: avisa y, a los pocos segundos, te lleva al inicio de la tienda.
+  const { state } = useLocation();
+  const navegar = useNavigate();
+  const [segundos, setSegundos] = useState(state?.nuevo ? SEGUNDOS_AL_INICIO : null);
+  const esperaPago = Boolean(pagoUrl) && p?.estado === 'pendiente';
+  useEffect(() => {
+    if (segundos === null || !p || esperaPago || grande || pregunta) return undefined;
+    if (segundos <= 0) {
+      navegar(`/t/${slug}`, { replace: true });
+      return undefined;
+    }
+    const t = setTimeout(() => setSegundos((n) => n - 1), 1000);
+    return () => clearTimeout(t);
+  }, [segundos, p, esperaPago, grande, pregunta, slug, navegar]);
+
   return (
     <div className="tienda">
       <Encabezado comercio={c} slug={slug} atras />
@@ -241,6 +259,12 @@ export function PedidoTicket() {
               </div>
             </div>
             <p className="muy-tenue ticket-ayuda">Tocá el ticket para verlo en grande.</p>
+            {segundos !== null && !esperaPago && (
+              <div className="redireccion" role="status">
+                <span>¡Gracias por tu compra! En <strong className="num">{Math.max(segundos, 0)}</strong> {segundos === 1 ? 'segundo' : 'segundos'} te llevamos al inicio de la tienda.</span>
+                <button type="button" className="btn" onClick={() => setSegundos(null)}>Quedarme acá</button>
+              </div>
+            )}
             <div className="botonera ticket-botones">
               {pagoUrl && p.estado === 'pendiente' && <a className="btn btn--primario" href={pagoUrl}>Pagar ahora</a>}
               <button type="button" className="btn" onClick={() => window.print()}>Imprimir / guardar PDF</button>

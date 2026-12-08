@@ -9,7 +9,6 @@ import { IconoCarrito } from '../components/Iconos';
 import ConfirmarModal from '../components/ConfirmarModal';
 
 const ESTADOS = { pendiente: 'Pendiente de pago', pagado: 'Pagado', entregado: 'Entregado', cancelado: 'Cancelado', vencido: 'Vencido' };
-const CLASE = { pendiente: 'badge--alerta', pagado: 'badge--ok', entregado: 'badge--ok', cancelado: 'badge--error', vencido: 'badge--error' };
 
 /** Pide cómo se cobró el pedido: así entra en la caja y en las estadísticas como una venta más. */
 function CobrarPedido({ pedido, onCerrar, onCobrar }) {
@@ -95,7 +94,7 @@ export default function Pedidos() {
   const visibles = (lista || []).filter((p) => (filtro === 'todos' ? true : filtro === 'activos' ? ['pendiente', 'pagado'].includes(p.estado) : filtro === 'cerrados' ? ['cancelado', 'vencido', 'entregado'].includes(p.estado) : p.estado === filtro));
   return (
     <>
-      <Barra titulo="Pedidos online" atras={`/c/${slug}/mas`} />
+      <Barra titulo="Pedidos online" atras={`/c/${slug}`} />
       <main className="contenido" style={{ paddingTop: 14, paddingBottom: 30 }}>
         <div className="chips chips--fila">
           {[['activos', 'Por atender'], ['pendiente', 'Esperan pago'], ['pagado', 'Para entregar'], ['cerrados', 'Cerrados'], ['todos', 'Todos']].map(([k, t]) => (
@@ -106,10 +105,10 @@ export default function Pedidos() {
         {lista && visibles.length === 0 && <EstadoVacio icono={<IconoCarrito />} titulo="No hay pedidos acá">Cuando alguien compre en la tienda, aparece en esta lista.</EstadoVacio>}
         <div className="lista-filas" style={{ marginTop: 14 }}>
           {visibles.map((p) => (
-            <article key={p.numero} className="tarjeta pedido-fila">
+            <article key={p.numero} className={`tarjeta pedido-fila pedido--${p.estado}`}>
               <header className="pedido-fila__cabeza">
                 <strong className="num">N° {String(p.numero).padStart(5, '0')}</strong>
-                <span className={`badge ${CLASE[p.estado]}`}>{ESTADOS[p.estado]}</span>
+                <span className="badge badge--pedido">{ESTADOS[p.estado]}</span>
               </header>
               <p className="muy-tenue">{fechaHora(p.fecha)} · {p.cliente.nombre} · <a href={`https://wa.me/${p.cliente.telefono.replace(/\D/g, '')}`} target="_blank" rel="noreferrer">{p.cliente.telefono}</a></p>
               <ul className="pedido-fila__items">

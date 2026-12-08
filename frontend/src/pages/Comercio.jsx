@@ -72,7 +72,7 @@ export default function Comercio() {
 
   return (
     <>
-      <Barra titulo="Datos del local" atras={`/c/${slug}/mas`} />
+      <Barra titulo="Datos del local" atras={`/c/${slug}/configuracion`} />
       <main className="contenido contenido--columnas" style={{ paddingTop: 14, paddingBottom: 30 }}>
         <Aviso>{error}</Aviso>
         <section className="tarjeta">

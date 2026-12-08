@@ -3,7 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { plata } from '../lib/formato';
 import { Chip, EstadoVacio, Hoja } from '../components/Comunes';
-import { IconoAtras, IconoBuscar, IconoCarrito } from '../components/Iconos';
+import { IconoAtras, IconoBuscar, IconoCarrito, IconoCerrar } from '../components/Iconos';
 import { useBolsa } from '../lib/bolsa';
 import Logo, { PieMarca } from '../components/Logo';
 
@@ -28,7 +28,7 @@ export function useTienda(slug) {
 export const linkWhatsapp = (numero, texto) => `https://wa.me/${String(numero).replace(/\D/g, '')}?text=${encodeURIComponent(texto)}`;
 
 /** Botón del carrito: el contador suma cuando la rosa llega (no antes). */
-export function BolsaBoton({ slug }) {
+export function BolsaBoton({ slug, flotante = false }) {
   const { cantidad } = useBolsa();
   const [mostrada, setMostrada] = useState(cantidad);
   const previa = useRef(cantidad);
@@ -45,15 +45,50 @@ export function BolsaBoton({ slug }) {
     return undefined;
   }, [cantidad]);
   return (
-    <Link className="icono-btn bolsa-btn" to={`/t/${slug}/carrito`} aria-label={`Carrito, ${mostrada} ${mostrada === 1 ? 'prenda' : 'prendas'}`} data-bolsa>
+    <Link className="icono-btn bolsa-btn" to={`/t/${slug}/carrito`} aria-label={`Carrito, ${mostrada} ${mostrada === 1 ? 'prenda' : 'prendas'}`} {...(flotante ? { 'data-bolsa-flotante': true } : { 'data-bolsa': true })}>
       <IconoCarrito />
       {mostrada > 0 && <span className="bolsa-btn__cuenta num" key={mostrada}>{mostrada}</span>}
     </Link>
   );
 }
 
+/**
+ * Barra que baja desde arriba solo mientras la rosa viaja al carrito, cuando la barra
+ * de siempre quedó fuera de la pantalla (celular, después de bajar). Al llegar, se va.
+ */
+function BarraTemporal({ comercio, slug }) {
+  const [visible, setVisible] = useState(false);
+  const enVuelo = useRef(0);
+  const reloj = useRef(null);
+  useEffect(() => {
+    const sale = () => { enVuelo.current = Math.max(0, enVuelo.current - 1); if (!enVuelo.current) { clearTimeout(reloj.current); reloj.current = setTimeout(() => setVisible(false), 1100); } };
+    const alLanzar = () => {
+      const fija = document.querySelector('[data-bolsa]');
+      const r = fija && fija.getBoundingClientRect();
+      if (r && r.width > 0 && r.bottom > 0 && r.top < window.innerHeight) return; // la barra de siempre se ve
+      enVuelo.current += 1;
+      clearTimeout(reloj.current);
+      setVisible(true);
+    };
+    window.addEventListener('rn-rosa', alLanzar);
+    window.addEventListener('rn-rosa-llego', sale);
+    return () => { window.removeEventListener('rn-rosa', alLanzar); window.removeEventListener('rn-rosa-llego', sale); clearTimeout(reloj.current); };
+  }, []);
+  return (
+    <div className={`barra-temporal${visible ? ' barra-temporal--visible' : ''}`} aria-hidden={!visible}>
+      <div className="barra__fila">
+        <Logo invertido className="marca-barra" />
+        <div className="barra__titulo">{comercio?.nombre || ' '}</div>
+        <BolsaBoton slug={slug} flotante />
+      </div>
+    </div>
+  );
+}
+
 export function Encabezado({ comercio, slug, atras }) {
   return (
+    <>
+    <BarraTemporal comercio={comercio} slug={slug} />
     <header className="barra">
       <div className="barra__fila">
         {atras && (
@@ -66,6 +101,7 @@ export function Encabezado({ comercio, slug, atras }) {
         <BolsaBoton slug={slug} />
       </div>
     </header>
+    </>
   );
 }
 
@@ -84,6 +120,19 @@ export function Tienda() {
     }),
     [params]
   );
+
+  // Al escribir, el catálogo se va filtrando solo (espera un momento entre letras).
+  useEffect(() => {
+    const limpio = texto.trim();
+    if (limpio === (params.get('q') || '')) return undefined;
+    const t = setTimeout(() => {
+      const nuevos = new URLSearchParams(params);
+      if (limpio) nuevos.set('q', limpio);
+      else nuevos.delete('q');
+      setParams(nuevos, { replace: true });
+    }, 250);
+    return () => clearTimeout(t);
+  }, [texto]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!info) return;
@@ -142,6 +191,11 @@ export function Tienda() {
           >
             <IconoBuscar />
             <input className="input" type="search" placeholder="Buscar" aria-label="Buscar en el catálogo" value={texto} onChange={(e) => setTexto(e.target.value)} enterKeyHint="search" />
+            {texto && (
+              <button type="button" className="icono-btn" aria-label="Borrar búsqueda" onClick={() => setTexto('')}>
+                <IconoCerrar />
+              </button>
+            )}
           </form>
           <button type="button" className="btn btn--filtrar" onClick={() => setFiltrando(true)} aria-label="Filtrar productos">
             <IconoFiltro />

@@ -60,7 +60,7 @@ export default function Usuarios() {
     <>
       <Barra
         titulo="Usuarios y permisos"
-        atras={`/c/${sesion.comercio.slug}/mas`}
+        atras={`/c/${sesion.comercio.slug}/configuracion`}
         acciones={
           <button type="button" className="btn btn--primario btn--chico" onClick={() => (pestania === 'personas' ? setPersona('nueva') : setRol('nuevo'))}>
             <IconoMas /> {pestania === 'personas' ? 'Persona' : 'Rol'}

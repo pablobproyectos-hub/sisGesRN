@@ -9,8 +9,8 @@ import Ficha from './pages/Ficha';
 import ProductoForm from './pages/ProductoForm';
 import Vender from './pages/Vender';
 import Etiquetas from './pages/Etiquetas';
+import Ajustes from './pages/Ajustes';
 import PorCodigo from './pages/PorCodigo';
-import Mas from './pages/Mas';
 import Config from './pages/Config';
 import Caja from './pages/Caja';
 import Compras from './pages/Compras';
@@ -104,8 +104,9 @@ export default function App() {
         <Route path="vender" element={<Vender />} />
         <Route path="pedidos" element={<Pedidos />} />
         <Route path="etiquetas" element={<Etiquetas />} />
-        <Route path="mas" element={<Mas />} />
+        <Route path="mas" element={<Navigate to=".." replace />} />
         <Route path="config" element={<Config />} />
+        <Route path="configuracion" element={<Ajustes />} />
         <Route path="caja" element={<Caja />} />
         <Route path="compras" element={<Compras />} />
         <Route path="proveedores" element={<Proveedores />} />

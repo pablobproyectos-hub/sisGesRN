@@ -8,7 +8,7 @@ import { Aviso, Chip, Hoja, Paso, useTostada } from '../components/Comunes';
 import GrillaStock from '../components/GrillaStock';
 import CuentaDelCliente from '../components/CuentaDelCliente';
 import Escaner, { codigoDesdeQr } from '../components/Escaner';
-import { IconoBasura, IconoBuscar, IconoCheck, IconoPercha, IconoQr } from '../components/Iconos';
+import { IconoBasura, IconoBuscar, IconoCerrar, IconoCheck, IconoPercha, IconoQr } from '../components/Iconos';
 
 /**
  * Vender en el local.
@@ -122,6 +122,24 @@ export default function Vender() {
     }
   };
 
+  // Al escribir un nombre, van apareciendo los productos debajo (sin abrir ventanas).
+  // Si empieza con número es un código o un modelo: eso se resuelve con Enter.
+  const [sugeridos, setSugeridos] = useState(null);
+  useEffect(() => {
+    const q = texto.trim();
+    if (q.length < 2 || /^\d/.test(q)) {
+      setSugeridos(null);
+      return undefined;
+    }
+    let vigente = true;
+    const t = setTimeout(() => {
+      api('/modelos', { query: { q, limite: 12 } })
+        .then((r) => vigente && setSugeridos(r.resultados))
+        .catch(() => {});
+    }, 250);
+    return () => { vigente = false; clearTimeout(t); };
+  }, [texto]);
+
   const vacio = carrito.items.length === 0;
 
   return (
@@ -145,14 +163,40 @@ export default function Vender() {
             value={texto}
             onChange={(e) => setTexto(e.target.value)}
           />
-          <button type="button" className="icono-btn icono-btn--qr" aria-label="Escanear QR" onClick={() => setEscanear(true)}>
-            <IconoQr />
-          </button>
+          {texto ? (
+            <button key="borrar" type="button" className="icono-btn" aria-label="Borrar búsqueda" onClick={() => setTexto('')}>
+              <IconoCerrar />
+            </button>
+          ) : (
+            <button key="qr" type="button" className="icono-btn icono-btn--qr" aria-label="Escanear QR" onClick={() => setEscanear(true)}>
+              <IconoQr />
+            </button>
+          )}
         </form>
         <p className="muy-tenue ayuda-busqueda">
           Ej.: <span className="codigo">147MN</span> lo agrega directo · <span className="codigo">147</span> o “remera” te deja elegir talle y color.
           {buscando && ' Buscando…'}
         </p>
+
+        {sugeridos && (
+          <ul className="lista tarjeta" style={{ marginTop: 10, padding: '0 14px' }}>
+            {sugeridos.length === 0 && <li className="tenue">No hay productos con stock así.</li>}
+            {sugeridos.map((m) => (
+              <li key={m.id}>
+                <button type="button" className="fila-boton" onClick={() => setElegirEn(m.id)}>
+                  {m.foto ? <img className="miniatura" src={m.foto} alt="" /> : <div className="miniatura" />}
+                  <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
+                    <div style={{ fontWeight: 600 }}>{m.nombre}</div>
+                    <div className="muy-tenue">
+                      <span className="codigo">{m.codigoBase}</span> · {m.stockTotal} en stock
+                    </div>
+                  </div>
+                  <span className="num">{plata(m.precio)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
 
         {hecha && (
           <div className="exito" role="status">
