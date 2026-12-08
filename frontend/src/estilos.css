@@ -1382,3 +1382,15 @@ h1 em, h2 em, .cursiva { font-style: italic; font-weight: 500; font-family: var(
 .menu-pantallas .menu-item__texto .muy-tenue { font-size: 0.78rem; }
 .menu-pantallas .menu-item + .menu-item { border-top: 1px solid rgba(0, 0, 0, 0.05); }
 .menu-pantallas .btn--peligro { margin-top: 22px; border-radius: 16px; }
+
+/* ===== Pedidos online: un color por estado ===== */
+.pedido-fila { --e-bar: #9a958c; --e-fondo: #ecebe8; --e-texto: #6b6760; position: relative; padding-left: 20px; }
+.pedido-fila::before { content: ''; position: absolute; left: 0; top: 14px; bottom: 14px; width: 5px; border-radius: 0 5px 5px 0; background: var(--e-bar); }
+.pedido--pendiente { --e-bar: #e0a526; --e-fondo: #fcefcf; --e-texto: #835500; }
+.pedido--pagado { --e-bar: #2e86c1; --e-fondo: #dcecf8; --e-texto: #1c5a86; }
+.pedido--entregado { --e-bar: #2f7d59; --e-fondo: #dcf0e5; --e-texto: #1d6544; }
+.pedido--cancelado { --e-bar: #c0392b; --e-fondo: #fadfdb; --e-texto: #a02417; }
+.pedido--vencido { --e-bar: #9a958c; --e-fondo: #ecebe8; --e-texto: #6b6760; }
+.badge.badge--pedido { background: var(--e-fondo); color: var(--e-texto); box-shadow: none; font-weight: 700; padding: 4px 11px; }
+.badge.badge--pedido::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--e-bar); font-size: 0; }
+.pedido--cancelado .pedido-fila__items, .pedido--vencido .pedido-fila__items { opacity: 0.6; }
