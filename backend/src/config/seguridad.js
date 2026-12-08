@@ -89,4 +89,14 @@ const limiteLogin = rateLimit({
   handler: manejadorLimite('Demasiados intentos de ingreso. Esperá 15 minutos.'),
 });
 
-module.exports = { forzarHttps, cabecerasSeguridad, corsRestringido, limiteGeneralApi, limiteLogin };
+// Pedidos de la tienda (público): contra pedidos en masa que reservan todo el stock.
+const limitePedidos = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 15,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  skip: esTest,
+  handler: manejadorLimite('Hiciste muchos pedidos seguidos. Esperá unos minutos.'),
+});
+
+module.exports = { forzarHttps, cabecerasSeguridad, corsRestringido, limiteGeneralApi, limiteLogin, limitePedidos };

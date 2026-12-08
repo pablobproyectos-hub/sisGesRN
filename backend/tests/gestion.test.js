@@ -196,6 +196,19 @@ describe('compras a proveedores', () => {
     expect((await request(app).get(`/api/compras/${res.body.id}`).set(auth(B.token))).status).toBe(404);
   });
 
+  test('saldo por proveedor y pago a cuenta', async () => {
+    const prov = (await request(app).post('/api/proveedores').set(auth(A.token)).send({ nombre: 'Taller Saldo' })).body;
+    const comprar = (costo) => request(app).post('/api/compras').set(auth(A.token)).send({ proveedorId: prov.id, items: [{ modeloId: modelo.id, valor1Id: A.v.M.id, valor2Id: A.v.negro.id, cantidad: 1, costoUnitario: costo }] });
+    await comprar(1000);
+    await comprar(2000);
+    const fila = async () => (await request(app).get('/api/proveedores/saldos').set(auth(A.token))).body.find((x) => x.id === prov.id);
+    expect(await fila()).toMatchObject({ comprado: 3000, pagado: 0, debe: 3000 });
+    const r = await request(app).post(`/api/proveedores/${prov.id}/pagos`).set(auth(A.token)).send({ monto: 1500, medioPagoId: medios[0].id });
+    expect(r.status).toBe(200);
+    expect(await fila()).toMatchObject({ pagado: 1500, debe: 1500 });
+    expect((await request(app).post(`/api/proveedores/${prov.id}/pagos`).set(auth(A.token)).send({ monto: 9999, medioPagoId: medios[0].id })).status).toBe(400);
+  });
+
   test('no se puede comprar un producto de otro comercio', async () => {
     const res = await request(app)
       .post('/api/compras')
@@ -289,6 +302,78 @@ describe('tienda online', () => {
     expect(p.elegida).toBe(variante(modelo, 'M', 'Negro').codigo);
     expect(p).not.toHaveProperty('costo');
     expect(p.variantes[0]).not.toHaveProperty('stock');
+  });
+});
+
+describe('pedidos de la tienda online', () => {
+  const base = '/api/c/gestion-a/tienda/pedidos';
+  const cliente = { nombre: 'Ana Pérez', telefono: '3571 123456' };
+  test('reserva stock, devuelve el ticket y se puede cancelar', async () => {
+    await require('../src/services/funcionalidades.service').cambiar(A.comercio.id, 'tienda_online', true);
+    const v = variante(modelo, 'M', 'Blanco');
+    const antes = (await ficha(modelo.id)).variantes.find((x) => x.id === v.id).stock;
+    const r = await request(app).post(base).send({ cliente, items: [{ codigo: v.codigo, cantidad: 2 }], total: 1 });
+    expect(r.status).toBe(201);
+    const precio = Number((await ficha(modelo.id)).precio);
+    expect(r.body).toMatchObject({ estado: 'pendiente', subtotal: precio * 2, total: precio * 2, numero: 1 });
+    expect(r.body.items[0]).toMatchObject({ talle: 'M', color: 'Blanco', cantidad: 2 });
+    expect((await ficha(modelo.id)).variantes.find((x) => x.id === v.id).stock).toBe(antes - 2);
+    expect((await request(app).get(`${base}/${r.body.token}`)).body.numero).toBe(1);
+    const c = await request(app).post(`${base}/${r.body.token}/cancelar`);
+    expect(c.body.estado).toBe('cancelado');
+    expect((await ficha(modelo.id)).variantes.find((x) => x.id === v.id).stock).toBe(antes);
+    expect((await request(app).post(`${base}/${r.body.token}/cancelar`)).status).toBe(409);
+  });
+  test('rechaza lo que no hay, datos faltantes y no deja a otro comercio ver el pedido', async () => {
+    const v = variante(modelo, 'M', 'Blanco');
+    expect((await request(app).post(base).send({ cliente, items: [{ codigo: v.codigo, cantidad: 999 }] })).status).toBe(400);
+    expect((await request(app).post(base).send({ cliente: { nombre: '' }, items: [{ codigo: v.codigo, cantidad: 1 }] })).status).toBe(400);
+    expect((await request(app).post(base).send({ cliente, items: [] })).status).toBe(400);
+    const ok = await request(app).post(base).send({ cliente, items: [{ codigo: v.codigo, cantidad: 1 }] });
+    expect((await request(app).get(`/api/c/gestion-b/tienda/pedidos/${ok.body.token}`)).status).toBeGreaterThanOrEqual(403);
+  });
+  test('el local lo marca pagado y entregado', async () => {
+    const res = (await request(app).get('/api/pedidos/resumen').set(auth(A.token))).body;
+    expect(res.pendientes).toBeGreaterThanOrEqual(1);
+    const lista = (await request(app).get('/api/pedidos').set(auth(A.token))).body;
+    const p = lista.find((x) => x.estado === 'pendiente');
+    const r = await request(app).post(`/api/pedidos/${p.numero}/pagado`).set(auth(A.token));
+    expect(r.body.find((x) => x.numero === p.numero).estado).toBe('pagado');
+    const e = await request(app).post(`/api/pedidos/${p.numero}/entregado`).set(auth(A.token));
+    expect(e.body.find((x) => x.numero === p.numero).estado).toBe('entregado');
+  });
+  test('al cobrarlo entra como venta y al cancelarlo se deshace', async () => {
+    const v = variante(modelo, 'M', 'Blanco');
+    const antes = (await ficha(modelo.id)).variantes.find((x) => x.id === v.id).stock;
+    const r = await request(app).post(base).send({ cliente, items: [{ codigo: v.codigo, cantidad: 1 }] });
+    expect((await ficha(modelo.id)).variantes.find((x) => x.id === v.id).stock).toBe(antes - 1);
+    const pagado = await request(app).post(`/api/pedidos/${r.body.numero}/pagado`).set(auth(A.token)).send({});
+    expect(pagado.status).toBe(200);
+    const { Pedido, Venta } = require('../src/models');
+    const ped = await Pedido.findOne({ where: { numero: r.body.numero, comercioId: A.comercio.id } });
+    expect(ped.ventaId).toBeTruthy();
+    const venta = await Venta.findByPk(ped.ventaId);
+    expect(venta.canal).toBe('online');
+    expect(Number(venta.total)).toBe(r.body.total);
+    expect((await ficha(modelo.id)).variantes.find((x) => x.id === v.id).stock).toBe(antes - 1);
+    const c = await request(app).post(`/api/pedidos/${r.body.numero}/cancelar`).set(auth(A.token));
+    expect(c.body.find((x) => x.numero === r.body.numero).estado).toBe('cancelado');
+    expect((await Venta.findByPk(ped.ventaId)).anuladaEn).toBeTruthy();
+    expect((await ficha(modelo.id)).variantes.find((x) => x.id === v.id).stock).toBe(antes);
+  });
+  test('fotos y videos por color', async () => {
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+    const video = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypmp42'), Buffer.alloc(40)]);
+    const f1 = await request(app).post(`/api/modelos/${modelo.id}/fotos`).set(auth(A.token)).attach('foto', png, 'a.png');
+    expect(f1.status).toBe(201);
+    const v = variante(modelo, 'M', 'Blanco');
+    const f2 = await request(app).post(`/api/modelos/${modelo.id}/fotos`).set(auth(A.token)).field('colorId', String(v.valor2.id)).attach('foto', video, 'v.mp4');
+    expect(f2.status).toBe(201);
+    expect(f2.body).toMatchObject({ tipo: 'video', colorId: v.valor2.id });
+    const fi = await ficha(modelo.id);
+    expect(fi.fotos.find((x) => x.id === f2.body.id)).toMatchObject({ tipo: 'video', colorId: v.valor2.id });
+    expect((await request(app).put(`/api/modelos/${modelo.id}/fotos/${f1.body.id}/color`).set(auth(A.token)).send({ colorId: v.valor2.id })).status).toBe(204);
+    expect((await request(app).put(`/api/modelos/${modelo.id}/fotos/${f1.body.id}/color`).set(auth(A.token)).send({ colorId: 999999 })).status).toBe(400);
   });
 });
 

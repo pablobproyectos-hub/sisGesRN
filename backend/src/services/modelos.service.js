@@ -322,7 +322,7 @@ async function duplicar(comercioId, usuarioId, modeloId) {
       { transaction }
     );
     await ModeloOpcion.bulkCreate(original.opciones.map((o) => ({ modeloId: copia.id, opcionId: o.opcionId })), { transaction });
-    await Foto.bulkCreate(original.fotos.map((f) => ({ comercioId, modeloId: copia.id, clave: f.clave, orden: f.orden })), { transaction });
+    await Foto.bulkCreate(original.fotos.map((f) => ({ comercioId, modeloId: copia.id, clave: f.clave, orden: f.orden, colorId: f.colorId, tipo: f.tipo })), { transaction });
     await cargarGrilla(
       ctx,
       copia,
@@ -335,16 +335,33 @@ async function duplicar(comercioId, usuarioId, modeloId) {
 }
 
 // --- Fotos ---------------------------------------------------------------------------
-async function agregarFoto(comercioId, modeloId, archivo) {
+async function validarColor(comercioId, colorId) {
+  if (colorId === null || colorId === undefined || colorId === '') return null;
+  const valor = await ValorAtributo.findOne({ where: conComercio(comercioId, { id: Number(colorId) }) });
+  if (!valor) throw AppError.badRequest('Ese color no existe');
+  return valor.id;
+}
+
+async function agregarFoto(comercioId, modeloId, archivo, colorId = null) {
   const modelo = await modeloDelComercio(comercioId, modeloId);
   if (!archivo || !archivo.buffer) throw AppError.badRequest('Falta la foto');
   const extension = almacenamiento.detectarTipo(archivo.buffer);
-  if (!extension) throw AppError.badRequest('La foto tiene que ser JPG, PNG o WEBP', 'FOTO_INVALIDA');
+  if (!extension) throw AppError.badRequest('Tiene que ser una foto JPG, PNG o WEBP, o un video MP4 o WEBM', 'FOTO_INVALIDA');
+  const esVideo = extension === 'mp4' || extension === 'webm';
+  if (!esVideo && archivo.buffer.length > almacenamiento.LIMITE_BYTES_FOTO) throw AppError.badRequest('La foto pesa más de 6 MB', 'FOTO_GRANDE');
+  const color = await validarColor(comercioId, colorId);
   const cantidad = await Foto.count({ where: { modeloId: modelo.id } });
-  if (cantidad >= 8) throw AppError.badRequest('Máximo 8 fotos por producto');
+  if (cantidad >= 12) throw AppError.badRequest('Máximo 12 fotos y videos por producto');
   const clave = await almacenamiento.guardar(archivo.buffer, extension, comercioId);
-  const foto = await Foto.create({ comercioId, modeloId: modelo.id, clave, orden: cantidad });
-  return { id: foto.id, url: almacenamiento.url(clave) };
+  const foto = await Foto.create({ comercioId, modeloId: modelo.id, clave, orden: cantidad, colorId: color, tipo: esVideo ? 'video' : 'foto' });
+  return { id: foto.id, url: almacenamiento.url(clave), tipo: foto.tipo, colorId: foto.colorId };
+}
+
+/** Asigna una foto o video a un color (o a todos si colorId es null). */
+async function colorDeFoto(comercioId, modeloId, fotoId, colorId) {
+  const foto = await Foto.findOne({ where: conComercio(comercioId, { id: fotoId, modeloId }) });
+  if (!foto) throw AppError.notFound('Foto no encontrada');
+  await foto.update({ colorId: await validarColor(comercioId, colorId) });
 }
 
 async function borrarFoto(comercioId, modeloId, fotoId) {
@@ -414,7 +431,7 @@ async function ficha(comercioId, modeloId, { puedeVerCostos }) {
     notas: modelo.notas,
     activo: modelo.activo,
     opciones,
-    fotos: modelo.fotos.sort((a, b) => a.orden - b.orden || a.id - b.id).map((f) => ({ id: f.id, url: almacenamiento.url(f.clave) })),
+    fotos: modelo.fotos.sort((a, b) => a.orden - b.orden || a.id - b.id).map((f) => ({ id: f.id, url: almacenamiento.url(f.clave), tipo: f.tipo || 'foto', colorId: f.colorId || null })),
     variantes,
     stockTotal: variantes.reduce((s, v) => s + v.stock, 0),
   };
@@ -486,6 +503,7 @@ module.exports = {
   cargarStock,
   duplicar,
   agregarFoto,
+  colorDeFoto,
   borrarFoto,
   fotoPrincipal,
   ficha,

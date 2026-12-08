@@ -35,7 +35,7 @@ export default function Ficha() {
 
   const detalle = (v) => [v.valor1?.nombre, v.valor2?.nombre].filter(Boolean).join(' · ');
   const agregarAVenta = (v) => {
-    carrito.agregar({ varianteId: v.id, codigo: v.codigo, nombre: ficha.nombre, detalle: detalle(v), precio: ficha.precio, stock: v.stock, foto: ficha.fotos[0]?.url || null });
+    carrito.agregar({ varianteId: v.id, codigo: v.codigo, nombre: ficha.nombre, detalle: detalle(v), precio: ficha.precio, stock: v.stock, foto: ficha.fotos.find((f) => f.tipo !== 'video')?.url || null });
     setVariante(null);
     avisar(`${v.codigo} agregado a la venta`);
   };
@@ -88,7 +88,7 @@ export default function Ficha() {
         )}
         {!ficha.activo && <Aviso tipo="info">Este producto está oculto: no aparece en las búsquedas.</Aviso>}
         <div className="ficha-cabeza">
-          <Carrusel urls={ficha.fotos.map((f) => f.url)} alt={ficha.nombre} />
+          <Carrusel urls={ficha.fotos.filter((f) => f.tipo !== 'video').map((f) => f.url)} alt={ficha.nombre} />
 
           <div className="ficha-info">
             <div className="ficha-eyebrow">

@@ -2,6 +2,7 @@ const { sequelize, Comercio, TipoProducto, Caracteristica, OpcionCaracteristica,
 const AppError = require('../utils/AppError');
 const { conComercio } = require('../utils/scopeComercio');
 const { limpiarCodigoValor } = require('../utils/codigos');
+const { PLANTILLAS } = require('./plantillasCatalogo');
 
 /**
  * Configuración del catálogo de cada comercio: tipos de producto,
@@ -53,6 +54,7 @@ async function obtenerConfig(comercioId) {
       nombre: t.nombre,
       orden: t.orden,
       activo: t.activo,
+      talles: Array.isArray(t.tallesIds) ? t.tallesIds : [],
       caracteristicas: t.caracteristicas
         .sort((a, b) => a.orden - b.orden)
         .map((tc) => ({ caracteristicaId: tc.caracteristicaId, enNombre: tc.enNombre })),
@@ -94,6 +96,12 @@ async function guardarTipo(comercioId, tipoId, datos) {
     if (tipo) await tipo.update(campos, { transaction });
     else tipo = await TipoProducto.create({ comercioId, nombre: texto(datos.nombre, 'el nombre'), ...campos }, { transaction });
 
+    if (datos.talles !== undefined) {
+      const ids = [...new Set((Array.isArray(datos.talles) ? datos.talles : []).map(Number))];
+      const validos = ids.length ? await ValorAtributo.count({ where: conComercio(comercioId, { id: ids, atributo: 1 }), transaction }) : 0;
+      if (validos !== ids.length) throw AppError.badRequest('Algún talle no existe');
+      await tipo.update({ tallesIds: ids }, { transaction });
+    }
     if (datos.caracteristicas !== undefined) {
       const lista = await validarCaracteristicas(comercioId, datos.caracteristicas, transaction);
       await TipoCaracteristica.destroy({ where: { tipoId: tipo.id }, transaction });
@@ -121,7 +129,14 @@ async function guardarCaracteristica(comercioId, caracteristicaId, datos) {
     // Opciones nuevas por nombre (las existentes se editan aparte).
     if (Array.isArray(datos.opcionesNuevas)) {
       const actuales = await OpcionCaracteristica.count({ where: { caracteristicaId: c.id }, transaction });
-      const nuevas = datos.opcionesNuevas.map((n) => (typeof n === 'string' ? n.trim() : '')).filter(Boolean);
+      // Se ignoran las repetidas (entre sí y con las que ya hay), sin importar mayúsculas.
+      const existentes = new Set((await OpcionCaracteristica.findAll({ where: { caracteristicaId: c.id }, attributes: ['nombre'], transaction })).map((o) => o.nombre.toLowerCase()));
+      const nuevas = [];
+      for (const n of datos.opcionesNuevas.map((x) => (typeof x === 'string' ? x.trim() : '')).filter(Boolean)) {
+        if (existentes.has(n.toLowerCase())) continue;
+        existentes.add(n.toLowerCase());
+        nuevas.push(n);
+      }
       await OpcionCaracteristica.bulkCreate(
         nuevas.map((nombre, i) => ({ comercioId, caracteristicaId: c.id, nombre: texto(nombre, 'la opción'), orden: actuales + i })),
         { transaction }
@@ -176,4 +191,62 @@ async function guardarValor(comercioId, valorId, datos) {
   return ValorAtributo.create({ comercioId, atributo, orden, ...campos, nombre: texto(datos.nombre, 'el nombre', 40) });
 }
 
-module.exports = { obtenerConfig, guardarTipo, guardarCaracteristica, editarOpcion, guardarValor };
+// --- Plantillas y copia de tipos -------------------------------------------------
+function listarPlantillas() {
+  return PLANTILLAS.map((p) => ({ clave: p.clave, nombre: p.nombre, caracteristicas: p.caracteristicas.map((c) => c.nombre), talles: p.talles }));
+}
+
+async function nombreLibre(comercioId, nombre, transaction) {
+  const tipos = await TipoProducto.findAll({ where: conComercio(comercioId), attributes: ['nombre'], transaction });
+  if (tipos.some((t) => t.nombre.toLowerCase() === nombre.toLowerCase())) throw AppError.conflict(`Ya tenés un tipo que se llama ${nombre}`, 'TIPO_REPETIDO');
+}
+
+/** Crea un tipo con todo lo que trae la plantilla. */
+async function crearDesdePlantilla(comercioId, clave) {
+  const plantilla = PLANTILLAS.find((p) => p.clave === clave);
+  if (!plantilla) throw AppError.notFound('Esa plantilla no existe');
+  return sequelize.transaction(async (transaction) => {
+    await nombreLibre(comercioId, plantilla.nombre, transaction);
+    const existentes = await Caracteristica.findAll({ where: conComercio(comercioId), include: [{ model: OpcionCaracteristica, as: 'opciones' }], transaction });
+    const enlaces = [];
+    let orden = existentes.length;
+    for (const [i, def] of plantilla.caracteristicas.entries()) {
+      let c = existentes.find((x) => x.nombre.toLowerCase() === def.nombre.toLowerCase());
+      if (!c) {
+        c = await Caracteristica.create({ comercioId, nombre: def.nombre, multiple: Boolean(def.multiple), orden: orden++ }, { transaction });
+        c.opciones = [];
+        existentes.push(c);
+      }
+      const tiene = new Set(c.opciones.map((o) => o.nombre.toLowerCase()));
+      const faltan = def.opciones.filter((o) => !tiene.has(o.toLowerCase()));
+      if (faltan.length) {
+        await OpcionCaracteristica.bulkCreate(faltan.map((nombre, k) => ({ comercioId, caracteristicaId: c.id, nombre, orden: c.opciones.length + k })), { transaction });
+      }
+      enlaces.push({ caracteristicaId: c.id, enNombre: true, orden: i });
+    }
+    const talles = plantilla.talles.length
+      ? await ValorAtributo.findAll({ where: conComercio(comercioId, { atributo: 1, activo: true }), transaction })
+      : [];
+    const ids = plantilla.talles.map((n) => talles.find((v) => v.nombre.toLowerCase() === n.toLowerCase())).filter(Boolean).map((v) => v.id);
+    const cantidad = await TipoProducto.count({ where: conComercio(comercioId), transaction });
+    const tipo = await TipoProducto.create({ comercioId, nombre: plantilla.nombre, orden: cantidad, tallesIds: ids }, { transaction });
+    await TipoCaracteristica.bulkCreate(enlaces.map((e) => ({ ...e, tipoId: tipo.id })), { transaction });
+    return tipo;
+  });
+}
+
+/** Copia un tipo (con sus características y talles) para ajustarlo en vez de armarlo de cero. */
+async function duplicarTipo(comercioId, tipoId, nombre) {
+  return sequelize.transaction(async (transaction) => {
+    const original = await TipoProducto.findOne({ where: conComercio(comercioId, { id: tipoId }), include: [{ model: TipoCaracteristica, as: 'caracteristicas' }], transaction });
+    if (!original) throw AppError.notFound('Tipo no encontrado');
+    const nuevoNombre = texto(nombre || `Copia de ${original.nombre}`, 'el nombre');
+    await nombreLibre(comercioId, nuevoNombre, transaction);
+    const cantidad = await TipoProducto.count({ where: conComercio(comercioId), transaction });
+    const copia = await TipoProducto.create({ comercioId, nombre: nuevoNombre, orden: cantidad, tallesIds: original.tallesIds || [] }, { transaction });
+    await TipoCaracteristica.bulkCreate(original.caracteristicas.map((c) => ({ tipoId: copia.id, caracteristicaId: c.caracteristicaId, enNombre: c.enNombre, orden: c.orden })), { transaction });
+    return copia;
+  });
+}
+
+module.exports = { listarPlantillas, crearDesdePlantilla, duplicarTipo, obtenerConfig, guardarTipo, guardarCaracteristica, editarOpcion, guardarValor };

@@ -7,6 +7,7 @@ import { Barra } from '../components/Layout';
 import { Aviso, Chip, EstadoVacio, Hoja } from '../components/Comunes';
 import Escaner, { codigoDesdeQr } from '../components/Escaner';
 import ResumenHoy from '../components/ResumenHoy';
+import { usePedidosPorAtender } from '../lib/pedidosNuevos';
 import { IconoBuscar, IconoCarrito, IconoCerrar, IconoEtiqueta, IconoFiltro, IconoMas, IconoPercha, IconoQr, IconoUbicacion } from '../components/Iconos';
 
 /**
@@ -153,6 +154,7 @@ export default function Productos() {
           )}
         </form>
 
+        {!buscando && <AvisoPedidos slug={slug} />}
         {!buscando && <ResumenHoy slug={slug} />}
         {!buscando && (
           <div className="accesos" style={{ marginTop: 10 }}>
@@ -431,5 +433,22 @@ function HojaPrecios({ filtros, total, onCerrar, onListo }) {
         </>
       )}
     </Hoja>
+  );
+}
+
+/** Aviso en el inicio: hay pedidos de la tienda online esperando al local. */
+function AvisoPedidos({ slug }) {
+  const p = usePedidosPorAtender();
+  if (!p.activo || p.total === 0) return null;
+  const partes = [p.pendientes > 0 && `${p.pendientes} esperando pago`, p.porEntregar > 0 && `${p.porEntregar} para entregar`].filter(Boolean);
+  return (
+    <Link to={`/c/${slug}/pedidos`} className="aviso-pedidos">
+      <span className="aviso-pedidos__num num">{p.total}</span>
+      <span className="aviso-pedidos__texto">
+        <strong>{p.total === 1 ? 'Pedido de la tienda online' : 'Pedidos de la tienda online'}</strong>
+        <span>{partes.join(' · ')}</span>
+      </span>
+      <span aria-hidden="true">›</span>
+    </Link>
   );
 }

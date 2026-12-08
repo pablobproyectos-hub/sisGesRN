@@ -11,13 +11,14 @@ const modelos = require('../services/modelos.service');
 const busqueda = require('../services/busqueda.service');
 const stock = require('../services/stock.service');
 const ventas = require('../services/ventas.service');
+const pedidos = require('../services/pedidos.service');
 const caja = require('../services/caja.service');
 const compras = require('../services/compras.service');
 const clientes = require('../services/clientes.service');
 const estadisticas = require('../services/estadisticas.service');
 const comercios = require('../services/comercios.service');
 const usuarios = require('../services/usuarios.service');
-const { LIMITE_BYTES_FOTO } = require('../services/almacenamiento');
+const { LIMITE_BYTES_VIDEO } = require('../services/almacenamiento');
 
 /**
  * Rutas con sesión. El comercio sale SIEMPRE del token (req.comercioId),
@@ -26,7 +27,7 @@ const { LIMITE_BYTES_FOTO } = require('../services/almacenamiento');
 const router = express.Router();
 router.use(autenticar);
 
-const subirFoto = multer({ storage: multer.memoryStorage(), limits: { fileSize: LIMITE_BYTES_FOTO, files: 1 } }).single('foto');
+const subirFoto = multer({ storage: multer.memoryStorage(), limits: { fileSize: LIMITE_BYTES_VIDEO, files: 1 } }).single('foto');
 const id = (req, nombre = 'id') => idEntero(req.params[nombre]);
 
 // --- Sesión -----------------------------------------------------------------------
@@ -53,6 +54,9 @@ router.get(
 router.get('/catalogo', exigirPermiso('ver_productos'), asyncHandler(async (req, res) => res.json(await catalogo.obtenerConfig(req.comercioId))));
 
 const config = exigirPermiso('configurar_catalogo');
+router.get('/catalogo/plantillas', config, asyncHandler(async (req, res) => res.json(catalogo.listarPlantillas())));
+router.post('/catalogo/plantillas/:clave', config, asyncHandler(async (req, res) => res.status(201).json(await catalogo.crearDesdePlantilla(req.comercioId, req.params.clave))));
+router.post('/catalogo/tipos/:id/duplicar', config, asyncHandler(async (req, res) => res.status(201).json(await catalogo.duplicarTipo(req.comercioId, id(req), (req.body || {}).nombre))));
 router.post('/catalogo/tipos', config, asyncHandler(async (req, res) => res.status(201).json(await catalogo.guardarTipo(req.comercioId, null, req.body || {}))));
 router.put('/catalogo/tipos/:id', config, asyncHandler(async (req, res) => res.json(await catalogo.guardarTipo(req.comercioId, id(req), req.body || {}))));
 router.post('/catalogo/caracteristicas', config, asyncHandler(async (req, res) => res.status(201).json(await catalogo.guardarCaracteristica(req.comercioId, null, req.body || {}))));
@@ -107,7 +111,15 @@ router.post(
   })
 );
 router.get('/modelos/:id/movimientos', ver, asyncHandler(async (req, res) => res.json(await stock.historialModelo(req.comercioId, id(req)))));
-router.post('/modelos/:id/fotos', editar, subirFoto, asyncHandler(async (req, res) => res.status(201).json(await modelos.agregarFoto(req.comercioId, id(req), req.file))));
+router.post('/modelos/:id/fotos', editar, subirFoto, asyncHandler(async (req, res) => res.status(201).json(await modelos.agregarFoto(req.comercioId, id(req), req.file, (req.body || {}).colorId))));
+router.put(
+  '/modelos/:id/fotos/:fotoId/color',
+  editar,
+  asyncHandler(async (req, res) => {
+    await modelos.colorDeFoto(req.comercioId, id(req), id(req, 'fotoId'), (req.body || {}).colorId);
+    res.status(204).end();
+  })
+);
 router.delete(
   '/modelos/:id/fotos/:fotoId',
   editar,
@@ -139,6 +151,12 @@ router.post(
 
 const vender = exigirPermiso('vender');
 router.post('/ventas', vender, asyncHandler(async (req, res) => res.status(201).json(await ventas.crear(req.comercioId, req.usuario, req.body || {}))));
+// Pedidos de la tienda online.
+router.get('/pedidos/resumen', vender, asyncHandler(async (req, res) => res.json(await pedidos.resumen(req.comercioId))));
+router.get('/pedidos', vender, asyncHandler(async (req, res) => res.json(await pedidos.listar(req.comercioId, req.query))));
+router.post('/pedidos/:numero/pagado', vender, asyncHandler(async (req, res) => { await pedidos.marcarPagado(req.comercioId, req.usuario.id, id(req, 'numero'), req.body || {}); res.json(await pedidos.listar(req.comercioId)); }));
+router.post('/pedidos/:numero/entregado', vender, asyncHandler(async (req, res) => { await pedidos.marcarEntregado(req.comercioId, id(req, 'numero')); res.json(await pedidos.listar(req.comercioId)); }));
+router.post('/pedidos/:numero/cancelar', vender, asyncHandler(async (req, res) => { await pedidos.cancelar(req.comercioId, req.usuario.id, id(req, 'numero')); res.json(await pedidos.listar(req.comercioId)); }));
 router.get('/ventas', vender, asyncHandler(async (req, res) => res.json(await ventas.ultimas(req.comercioId, req.query.limite))));
 router.get('/ventas/:id', vender, asyncHandler(async (req, res) => res.json(await ventas.detalle(req.comercioId, id(req)))));
 router.post(
@@ -178,6 +196,8 @@ router.get('/caja/historial', manejarCaja, asyncHandler(async (req, res) => res.
 // --- Compras y proveedores ---------------------------------------------------------------
 const comprar = exigirPermiso('registrar_compras');
 router.get('/proveedores', comprar, asyncHandler(async (req, res) => res.json(await compras.proveedores(req.comercioId))));
+router.get('/proveedores/saldos', comprar, asyncHandler(async (req, res) => res.json(await compras.saldos(req.comercioId))));
+router.post('/proveedores/:id/pagos', comprar, asyncHandler(async (req, res) => { await compras.pagarProveedor(req.comercioId, req.usuario.id, req.params.id === '0' ? null : id(req), req.body || {}); res.json(await compras.saldos(req.comercioId)); }));
 router.post('/proveedores', comprar, asyncHandler(async (req, res) => res.status(201).json(await compras.guardarProveedor(req.comercioId, null, req.body || {}))));
 router.put('/proveedores/:id', comprar, asyncHandler(async (req, res) => res.json(await compras.guardarProveedor(req.comercioId, id(req), req.body || {}))));
 router.get('/compras', comprar, asyncHandler(async (req, res) => res.json(await compras.listar(req.comercioId))));

@@ -9,6 +9,9 @@ const migraciones = [
   { name: '0004-plazo-cuenta-corriente', ...require('./migraciones/0004-plazo-cuenta-corriente') },
   { name: '0005-prendas-a-mano', ...require('./migraciones/0005-prendas-a-mano') },
   { name: '0006-recargo-en-ventas', ...require('./migraciones/0006-recargo-en-ventas') },
+  { name: '0007-pedidos-online', ...require('./migraciones/0007-pedidos-online') },
+  { name: '0008-pedidos-venta-y-medios-por-color', ...require('./migraciones/0008-pedidos-venta-y-medios-por-color') },
+  { name: '0009-talles-por-tipo', ...require('./migraciones/0009-talles-por-tipo') },
 ];
 
 const umzug = new Umzug({

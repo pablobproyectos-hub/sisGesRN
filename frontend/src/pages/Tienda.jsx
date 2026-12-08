@@ -1,16 +1,17 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { plata } from '../lib/formato';
 import { Chip, EstadoVacio } from '../components/Comunes';
-import Carrusel from '../components/Carrusel';
-import { IconoAtras, IconoBuscar } from '../components/Iconos';
+import { IconoAtras, IconoBuscar, IconoCarrito } from '../components/Iconos';
+import { useBolsa } from '../lib/bolsa';
+import Logo, { PieMarca } from '../components/Logo';
 
 /**
  * Tienda online (catálogo público): lo que ve un cliente. Solo productos con
  * stock, sin datos internos. Se consulta por WhatsApp.
  */
-function useTienda(slug) {
+export function useTienda(slug) {
   const [info, setInfo] = useState(null);
   const [error, setError] = useState(null);
   useEffect(() => {
@@ -24,9 +25,34 @@ function useTienda(slug) {
   return { info, error };
 }
 
-const linkWhatsapp = (numero, texto) => `https://wa.me/${String(numero).replace(/\D/g, '')}?text=${encodeURIComponent(texto)}`;
+export const linkWhatsapp = (numero, texto) => `https://wa.me/${String(numero).replace(/\D/g, '')}?text=${encodeURIComponent(texto)}`;
 
-function Encabezado({ comercio, slug, atras }) {
+/** Botón del carrito: el contador suma cuando la rosa llega (no antes). */
+export function BolsaBoton({ slug }) {
+  const { cantidad } = useBolsa();
+  const [mostrada, setMostrada] = useState(cantidad);
+  const previa = useRef(cantidad);
+  useEffect(() => {
+    if (cantidad > previa.current) {
+      const aLlegada = () => setMostrada(cantidad);
+      window.addEventListener('rn-rosa-llego', aLlegada, { once: true });
+      const seguro = setTimeout(aLlegada, 2200);
+      previa.current = cantidad;
+      return () => { window.removeEventListener('rn-rosa-llego', aLlegada); clearTimeout(seguro); };
+    }
+    previa.current = cantidad;
+    setMostrada(cantidad);
+    return undefined;
+  }, [cantidad]);
+  return (
+    <Link className="icono-btn bolsa-btn" to={`/t/${slug}/carrito`} aria-label={`Carrito, ${mostrada} ${mostrada === 1 ? 'prenda' : 'prendas'}`} data-bolsa>
+      <IconoCarrito />
+      {mostrada > 0 && <span className="bolsa-btn__cuenta num" key={mostrada}>{mostrada}</span>}
+    </Link>
+  );
+}
+
+export function Encabezado({ comercio, slug, atras }) {
   return (
     <header className="barra">
       <div className="barra__fila">
@@ -35,12 +61,9 @@ function Encabezado({ comercio, slug, atras }) {
             <IconoAtras />
           </Link>
         )}
+        <Logo invertido className="marca-barra" />
         <div className="barra__titulo">{comercio?.nombre || ' '}</div>
-        {atras && comercio?.instagram && (
-          <a className="btn btn--chico" href={`https://instagram.com/${comercio.instagram}`} target="_blank" rel="noreferrer">
-            Instagram
-          </a>
-        )}
+        <BolsaBoton slug={slug} />
       </div>
     </header>
   );
@@ -150,108 +173,7 @@ export function Tienda() {
   );
 }
 
-export function ProductoTienda() {
-  const { slug, codigo } = useParams();
-  const { info, error } = useTienda(slug);
-  const [p, setP] = useState(null);
-  const [errorP, setErrorP] = useState(null);
-  const [elegida, setElegida] = useState(null);
-
-  useEffect(() => {
-    if (!info) return;
-    api(`/c/${slug}/tienda/productos/${encodeURIComponent(codigo)}`)
-      .then((r) => {
-        setP(r);
-        setElegida(r.elegida);
-      })
-      .catch((e) => setErrorP(e.status === 404 ? 'Este producto ya no está disponible.' : e.message));
-  }, [info, slug, codigo]);
-
-  if (error) return <main className="login"><div className="login__caja"><p>{error}</p></div></main>;
-  const c = info?.comercio;
-  const variante = p?.variantes.find((v) => v.codigo === elegida);
-  const mensaje = p
-    ? `¡Hola! Quería consultar por ${p.nombre} (${variante ? variante.codigo : p.codigo})${variante ? ` en ${[variante.valor1?.nombre, variante.valor2?.nombre].filter(Boolean).join(' ')}` : ''}. ${window.location.origin}/t/${slug}/p/${variante ? variante.codigo : p.codigo}`
-    : '';
-
-  return (
-    <div className="tienda">
-      <Encabezado comercio={c} slug={slug} atras />
-      <main className="contenido" style={{ paddingTop: 14, paddingBottom: 40 }}>
-        {errorP && (
-          <EstadoVacio
-            icono={<IconoBuscar />}
-            titulo="Producto no disponible"
-            accion={
-              <Link className="btn btn--primario" to={`/t/${slug}`}>
-                Ver el catálogo
-              </Link>
-            }
-          >
-            {errorP}
-          </EstadoVacio>
-        )}
-        {!p && !errorP && <div className="cargando">Cargando…</div>}
-        {p && (
-          <>
-            <div className="ficha-cabeza">
-              {p.fotos.length > 0 && <Carrusel urls={p.fotos} alt={p.nombre} />}
-              <div className="ficha-info">
-                <h1>{p.nombre}</h1>
-                <div className="precio-grande num">{plata(p.precio)}</div>
-                {p.caracteristicas.length > 0 && (
-                  <div className="chips" style={{ marginTop: 10 }}>
-                    {p.caracteristicas.map((x) => (
-                      <span key={x.opcion} className="badge">
-                        {x.opcion}
-                      </span>
-                    ))}
-                  </div>
-                )}
-                {!p.hayStock && <div className="aviso aviso--info">Por ahora no hay stock de este producto.</div>}
-                {p.variantes.length > 0 && p.variantes[0].valor1 !== null && (
-                  <section className="seccion">
-                    <h2>Disponible en</h2>
-                    <p className="muy-tenue" style={{ margin: '2px 0 0' }}>
-                      {variante ? `Elegiste ${[variante.valor1?.nombre, variante.valor2?.nombre].filter(Boolean).join(' · ')}.` : 'Tocá el que te interesa y consultanos.'}
-                    </p>
-                    <div className="chips" style={{ marginTop: 10 }}>
-                      {p.variantes.map((v) => (
-                        <Chip key={v.codigo} activo={elegida === v.codigo} onClick={() => setElegida(elegida === v.codigo ? null : v.codigo)} muestra={v.valor2?.colorHex || undefined}>
-                          {[v.valor1?.nombre, v.valor2?.nombre].filter(Boolean).join(' · ')}
-                          {v.ultimo && <span className="chip__cuenta">último</span>}
-                        </Chip>
-                      ))}
-                    </div>
-                  </section>
-                )}
-                <p className="muy-tenue" style={{ marginTop: 10 }}>
-                  Código <span className="codigo">{variante ? variante.codigo : p.codigo}</span>
-                </p>
-              </div>
-            </div>
-            {c?.whatsapp && p.hayStock && (
-              <div className="consultar-fijo">
-                <div className="consultar-fijo__fila">
-                  <div style={{ minWidth: 0 }}>
-                    <div className="num" style={{ fontWeight: 750, fontSize: '1.15rem' }}>{plata(p.precio)}</div>
-                    <div className="muy-tenue una-linea">{variante ? [variante.valor1?.nombre, variante.valor2?.nombre].filter(Boolean).join(' · ') : 'Elegí talle y color'}</div>
-                  </div>
-                  <a className="btn btn--whatsapp btn--grande" href={linkWhatsapp(c.whatsapp, mensaje)} target="_blank" rel="noreferrer">
-                    <IconoWhatsapp /> Consultar
-                  </a>
-                </div>
-              </div>
-            )}
-          </>
-        )}
-        {c && <PieTienda comercio={c} />}
-      </main>
-    </div>
-  );
-}
-
-function IconoWhatsapp() {
+export function IconoWhatsapp() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
       <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.2-.2-.4-.3Z" />
@@ -300,9 +222,10 @@ function Portada({ comercio }) {
   );
 }
 
-function PieTienda({ comercio }) {
-  if (!comercio.direccion && !comercio.horario && !comercio.whatsapp) return null;
+export function PieTienda({ comercio }) {
+  if (!comercio.direccion && !comercio.horario && !comercio.whatsapp) return <PieMarca />;
   return (
+    <>
     <footer className="seccion tarjeta" style={{ marginTop: 28 }}>
       <strong>{comercio.nombre}</strong>
       {comercio.direccion && <div className="tenue">{comercio.direccion}</div>}
@@ -313,5 +236,7 @@ function PieTienda({ comercio }) {
         </a>
       )}
     </footer>
+    <PieMarca />
+    </>
   );
 }

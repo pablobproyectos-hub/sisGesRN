@@ -48,6 +48,7 @@ export default function Mas() {
           ayuda: 'Se abre sola. Anotar gastos y cerrar el día',
           extra: caja && <span className={`badge ${caja.abierta ? 'badge--ok' : ''}`}>{caja.abierta ? 'Abierta' : 'Sin movimientos'}</span>,
         },
+        puede('vender') && sesion.funcionalidades.tienda_online && { a: `${base}/pedidos`, icono: <IconoCarrito />, texto: 'Pedidos de la tienda online', ayuda: 'Marcar pagados y entregados' },
         puede('cuentas_corrientes') && { a: `${base}/clientes`, icono: <IconoClientes />, texto: 'Clientes y cuentas corrientes', ayuda: 'Quién debe, cuánto y desde cuándo' },
         puede('registrar_compras') && { a: `${base}/compras`, icono: <IconoCaja />, texto: 'Compras a proveedores', ayuda: 'Mercadería que entra, con su costo' },
         puede('ver_estadisticas') && { a: `${base}/estadisticas`, icono: <IconoHistorial />, texto: 'Estadísticas y cierres', ayuda: 'Qué se vende, cuánto se gana, qué reponer' },

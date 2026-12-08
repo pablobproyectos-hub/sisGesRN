@@ -54,6 +54,15 @@ export default function ProductoForm() {
     if (a2) setGrilla((g) => ({ ...g, v2: a2.valores.filter((v) => v.activo).map((v) => v.id) }));
   }, [cat, esEdicion]);
 
+  // Producto nuevo: al elegir el tipo se tildan los talles que ese tipo trae por defecto.
+  useEffect(() => {
+    if (esEdicion || !cat || !tipoId) return;
+    const t = cat.tipos.find((x) => x.id === tipoId);
+    const activos = new Set((cat.atributo(1)?.valores || []).filter((v) => v.activo).map((v) => v.id));
+    const sugeridos = (t?.talles || []).filter((x) => activos.has(x));
+    if (sugeridos.length) setGrilla((g) => ({ ...g, v1: sugeridos }));
+  }, [tipoId]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     if (!esEdicion) return;
     api(`/modelos/${id}`)
@@ -103,17 +112,22 @@ export default function ProductoForm() {
     const nuevas = [];
     for (const a of archivos) {
       try {
-        const chica = await achicarFoto(a);
-        nuevas.push({ archivo: chica, url: URL.createObjectURL(chica) });
-      } catch {
-        setError('No se pudo leer una de las fotos.');
+        if (a.type.startsWith('video/')) {
+          if (a.size > 25 * 1024 * 1024) throw new Error('El video pesa más de 25 MB. Probá con uno más corto.');
+          nuevas.push({ archivo: a, url: URL.createObjectURL(a), video: true, colorId: '' });
+        } else {
+          const chica = await achicarFoto(a);
+          nuevas.push({ archivo: chica, url: URL.createObjectURL(chica), colorId: '' });
+        }
+      } catch (err) {
+        setError(err?.message?.includes('video') ? err.message : 'No se pudo leer una de las fotos.');
       }
     }
-    setFotosNuevas((f) => [...f, ...nuevas].slice(0, 8));
+    setFotosNuevas((f) => [...f, ...nuevas].slice(0, 12));
   };
 
   const subirFotos = async (modeloId) => {
-    for (const f of fotosNuevas) await api(`/modelos/${modeloId}/fotos`, { metodo: 'POST', archivo: f.archivo });
+    for (const f of fotosNuevas) await api(`/modelos/${modeloId}/fotos`, { metodo: 'POST', archivo: f.archivo, campos: { colorId: f.colorId } });
   };
 
   const pedidoGrilla = grillaAPedido(grilla, cat);
@@ -171,6 +185,14 @@ export default function ProductoForm() {
       setError(err.message);
     }
   };
+  const colorDeFoto = async (fotoId, colorId) => {
+    try {
+      await api(`/modelos/${id}/fotos/${fotoId}/color`, { metodo: 'PUT', datos: { colorId: colorId || null } });
+      setFicha((f) => ({ ...f, fotos: f.fotos.map((x) => (x.id === fotoId ? { ...x, colorId: colorId ? Number(colorId) : null } : x)) }));
+    } catch (err) {
+      setError(err.message);
+    }
+  };
   const principal = async (fotoId) => {
     try {
       await api(`/modelos/${id}/fotos/${fotoId}/principal`, { metodo: 'PUT' });
@@ -190,6 +212,15 @@ export default function ProductoForm() {
   }
 
   const fotosActuales = ficha?.fotos || [];
+  const coloresFoto = (cat.atributo(2)?.valores || []).filter((v) => v.activo);
+  const SelectorColor = ({ valor, onChange }) =>
+    coloresFoto.length ? (
+      <select className="foto-tile__color" aria-label="Color de esta foto" value={valor || ''} onChange={(e) => onChange(e.target.value)}>
+        <option value="">Todos los colores</option>
+        {coloresFoto.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+      </select>
+    ) : null;
+  const Medio = ({ f }) => (f.tipo === 'video' || f.video ? <video src={f.url} muted playsInline preload="metadata" /> : <img src={f.url} alt="" />);
 
   return (
     <>
@@ -203,12 +234,13 @@ export default function ProductoForm() {
 
         {/* Fotos */}
         <div className="campo">
-          <span className="paso-titulo"><Num n={1} listo={fotosActuales.length + fotosNuevas.length > 0} mostrar={!esEdicion} />Fotos</span>
+          <span className="paso-titulo"><Num n={1} listo={fotosActuales.length + fotosNuevas.length > 0} mostrar={!esEdicion} />Fotos y videos</span>
           <div className="carrusel" style={{ paddingBottom: 4 }}>
             {fotosActuales.map((f, i) => (
               <div key={f.id} className="foto-tile">
-                <img src={f.url} alt="" />
+                <Medio f={f} />
                 {i === 0 && <span className="foto-tile__principal">Principal</span>}
+                {f.tipo === 'video' && <span className="foto-tile__principal" style={{ left: 'auto', right: 6 }}>Video</span>}
                 <div className="foto-tile__acciones">
                   {i > 0 && (
                     <button type="button" className="icono-btn" aria-label="Usar como principal" onClick={() => principal(f.id)}>
@@ -219,11 +251,12 @@ export default function ProductoForm() {
                     <IconoBasura />
                   </button>
                 </div>
+                <SelectorColor valor={f.colorId} onChange={(c) => colorDeFoto(f.id, c)} />
               </div>
             ))}
             {fotosNuevas.map((f, i) => (
               <div key={f.url} className="foto-tile">
-                <img src={f.url} alt="" />
+                <Medio f={f} />
                 <button
                   type="button"
                   className="icono-btn"
@@ -233,23 +266,24 @@ export default function ProductoForm() {
                 >
                   <IconoBasura />
                 </button>
+                <SelectorColor valor={f.colorId} onChange={(c) => setFotosNuevas((l) => l.map((x, j) => (j === i ? { ...x, colorId: c } : x)))} />
               </div>
             ))}
-            {fotosActuales.length + fotosNuevas.length < 8 && (
+            {fotosActuales.length + fotosNuevas.length < 12 && (
               <button
                 type="button"
                 onClick={() => inputFoto.current.click()}
                 className="foto-agregar"
               >
                 <IconoCamara />
-                <span>Sacar o elegir foto</span>
+                <span>Foto o video</span>
               </button>
             )}
           </div>
           <input
             ref={inputFoto}
             type="file"
-            accept="image/jpeg,image/png,image/webp,image/heic"
+            accept="image/jpeg,image/png,image/webp,image/heic,video/mp4,video/webm"
             multiple
             hidden
             onChange={(e) => {

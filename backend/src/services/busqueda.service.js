@@ -45,7 +45,7 @@ async function cargarDatos(comercioId) {
     ),
     sequelize.query(
       `SELECT DISTINCT ON ("modeloId") "modeloId", clave FROM fotos
-        WHERE "comercioId" = :comercioId ORDER BY "modeloId", orden, id`,
+        WHERE "comercioId" = :comercioId AND tipo = 'foto' ORDER BY "modeloId", orden, id`,
       { replacements: { comercioId }, type: QueryTypes.SELECT }
     ),
   ]);
@@ -228,7 +228,7 @@ async function porCodigo(comercioId, texto) {
   if (!codigo) return [];
   const filas = await sequelize.query(
     `SELECT v.id, v.codigo, v.stock, v."modeloId", v."valor1Id", v."valor2Id", m.nombre, m.precio, m.numero,
-            (SELECT clave FROM fotos f WHERE f."modeloId" = m.id ORDER BY orden, id LIMIT 1) AS foto
+            (SELECT clave FROM fotos f WHERE f."modeloId" = m.id AND f.tipo = 'foto' ORDER BY orden, id LIMIT 1) AS foto
        FROM variantes v JOIN modelos m ON m.id = v."modeloId"
       WHERE v."comercioId" = :comercioId AND v."codigoBusqueda" = :codigo AND v.activo = true AND m.activo = true`,
     { replacements: { comercioId, codigo }, type: QueryTypes.SELECT }

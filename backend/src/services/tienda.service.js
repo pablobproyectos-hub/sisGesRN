@@ -58,10 +58,14 @@ async function producto(comercio, codigo) {
     tipo: f.tipo ? f.tipo.nombre : null,
     precio: f.precio,
     caracteristicas: f.opciones.map((o) => ({ caracteristica: o.caracteristica, opcion: o.nombre })),
-    fotos: f.fotos.map((x) => x.url),
+    fotos: f.fotos.filter((x) => x.tipo !== 'video').map((x) => x.url),
+    // Fotos y videos, cada uno con el color al que pertenece (null = vale para todos).
+    medios: f.fotos.map((x) => ({ url: x.url, tipo: x.tipo, color: x.colorId ? ((f.variantes.map((v) => v.valor2).find((c) => c && c.id === x.colorId) || {}).nombre || null) : null })),
     hayStock: disponibles.length > 0,
-    variantes: disponibles.map((v) => ({
+    // Se devuelven TODAS las variantes activas: las agotadas se muestran tachadas ("sin stock").
+    variantes: f.variantes.map((v) => ({
       codigo: v.codigo,
+      agotado: v.stock <= 0,
       valor1: v.valor1 ? { nombre: v.valor1.nombre } : null,
       valor2: v.valor2 ? { nombre: v.valor2.nombre, colorHex: v.valor2.colorHex || null } : null,
       ultimo: v.stock === 1,

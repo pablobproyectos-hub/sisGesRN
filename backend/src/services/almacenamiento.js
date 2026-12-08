@@ -18,6 +18,7 @@ const { DATA_DIR } = require('../config/rutas');
  *    con la misma clave.
  */
 const LIMITE_BYTES_FOTO = 6 * 1024 * 1024;
+const LIMITE_BYTES_VIDEO = 25 * 1024 * 1024;
 const FOTOS_DIR = path.join(DATA_DIR, process.env.NODE_ENV === 'test' ? 'fotos-test' : 'fotos');
 const URL_BASE_LOCAL = '/fotos';
 
@@ -26,6 +27,8 @@ function detectarTipo(buffer) {
   if (buffer.length > 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) return 'jpg';
   if (buffer.length > 8 && buffer.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'png';
   if (buffer.length > 12 && buffer.slice(0, 4).toString() === 'RIFF' && buffer.slice(8, 12).toString() === 'WEBP') return 'webp';
+  if (buffer.length > 12 && buffer.slice(4, 8).toString() === 'ftyp') return 'mp4';
+  if (buffer.length > 4 && buffer[0] === 0x1a && buffer[1] === 0x45 && buffer[2] === 0xdf && buffer[3] === 0xa3) return 'webm';
   return null;
 }
 
@@ -67,7 +70,7 @@ function configS3() {
 
 const hmac = (clave, texto) => crypto.createHmac('sha256', clave).update(texto).digest();
 const sha256 = (datos) => crypto.createHash('sha256').update(datos).digest('hex');
-const TIPOS_MIME = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
+const TIPOS_MIME = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', mp4: 'video/mp4', webm: 'video/webm' };
 
 /** Pedido firmado con AWS Signature V4 (path-style: endpoint/bucket/clave). */
 async function pedidoS3(metodo, clave, cuerpo = Buffer.alloc(0), extra = {}) {
@@ -121,6 +124,7 @@ function urlDeClave(clave) {
 
 module.exports = {
   LIMITE_BYTES_FOTO,
+  LIMITE_BYTES_VIDEO,
   FOTOS_DIR,
   URL_BASE_LOCAL,
   detectarTipo,

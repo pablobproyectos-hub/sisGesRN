@@ -15,15 +15,36 @@ import { Aviso, Chip, Hoja } from '../components/Comunes';
 
 // Colores del tema (ver :root en estilos.css), en hex porque Recharts pinta SVG.
 const C = {
-  acento: '#b4532a',
-  acentoSuave: '#e8c6b5',
-  tinta: '#16150f',
-  tinta3: '#8c877c',
-  borde: '#dcd7cc',
-  ok: '#2f6b3f',
-  error: '#a3261b',
+  acento: '#0a0a0a',
+  acentoSuave: '#c4c4c2',
+  tinta: '#0a0a0a',
+  tinta3: '#767676',
+  borde: '#c4c4c2',
+  ok: '#0a0a0a',
+  error: '#0a0a0a',
 };
-const PALETA = ['#b4532a', '#2f6b3f', '#c9962b', '#3f5f8a', '#7a4a8c', '#8c877c', '#5b8a7a'];
+// Sin color: las series se distinguen con tramas (ids de <Patrones/>; las mismas tramas están en CSS como .patron-N).
+const NPAT = 7;
+const PALETA = Array.from({ length: NPAT }, (_, i) => `url(#patron-${i})`);
+function Patrones() {
+  const l = (id, d, extra) => (
+    <pattern key={id} id={`patron-${id}`} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform={extra}>
+      <rect width="6" height="6" fill="#fff" />
+      {d}
+    </pattern>
+  );
+  return (
+    <>
+      <pattern id="patron-0" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#0a0a0a" /></pattern>
+      {l(1, <line x1="0" y1="0" x2="0" y2="6" stroke="#0a0a0a" strokeWidth="2.2" />, 'rotate(45)')}
+      {l(2, <circle cx="3" cy="3" r="1.4" fill="#0a0a0a" />)}
+      {l(3, <line x1="0" y1="0" x2="0" y2="6" stroke="#0a0a0a" strokeWidth="2.2" />, 'rotate(-45)')}
+      {l(4, <line x1="0" y1="3" x2="6" y2="3" stroke="#0a0a0a" strokeWidth="1.6" />)}
+      {l(5, <path d="M0 0H6V6H0Z" fill="#9a9a9a" />)}
+      {l(6, <path d="M0 3H6M3 0V6" stroke="#0a0a0a" strokeWidth="1" />)}
+    </>
+  );
+}
 const compacto = new Intl.NumberFormat('es-AR', { notation: 'compact', maximumFractionDigits: 1 });
 const ejes = { tick: { fill: C.tinta3, fontSize: 11 }, axisLine: false, tickLine: false };
 
@@ -284,7 +305,7 @@ function Barras({ filas, valor, etiqueta, nombre, link, total, apilada, colores 
           <>
             <span className="barras__nombre">{nombre(f, n)}</span>
             <span className="barras__pista">
-              <span className="barras__relleno" style={{ width: `${Math.max(0, (valor(f) / max) * 100)}%`, background: colores ? PALETA[n % PALETA.length] : n === 0 ? C.acento : undefined }} />
+              <span className="barras__relleno" style={{ width: `${Math.max(0, (valor(f) / max) * 100)}%`, background: colores ? undefined : n === 0 ? C.acento : undefined }} data-patron={colores ? n % NPAT : undefined} />
             </span>
             <span className="barras__valor">
               {etiqueta(f)}
@@ -417,7 +438,7 @@ function Resumen({ datos, periodo, irAlDia }) {
                       }
                     />
                     {promedio > 0 && <ReferenceLine y={promedio} stroke={C.tinta3} strokeDasharray="4 4" />}
-                    <Area type="monotone" dataKey={m.valor} stroke={C.acento} strokeWidth={2.2} fill="url(#relleno-ventas)" activeDot={{ r: 5, fill: C.acento, stroke: '#fff', strokeWidth: 2 }} dot={puntos.length <= 14 ? { r: 3, fill: C.acento, strokeWidth: 0 } : false} />
+                    <Area type="linear" dataKey={m.valor} stroke={C.acento} strokeWidth={1.8} fill="url(#relleno-ventas)" activeDot={{ r: 5, fill: C.acento, stroke: '#fff', strokeWidth: 2 }} dot={puntos.length <= 14 ? { r: 3.5, fill: '#fff', stroke: C.acento, strokeWidth: 1.6 } : false} />
                   </AreaChart>
                 </ResponsiveContainer>
               </div>
@@ -469,7 +490,8 @@ function MediosDePago({ porMedio }) {
         <div className="torta__grafico">
           <ResponsiveContainer width="100%" height={180}>
             <PieChart>
-              <Pie data={filas} dataKey="monto" nameKey="medio" innerRadius={56} outerRadius={84} paddingAngle={2} stroke="none" onClick={(_, i) => setActivo(activo === i ? null : i)} isAnimationActive>
+              <defs><Patrones /></defs>
+              <Pie data={filas} dataKey="monto" nameKey="medio" innerRadius={56} outerRadius={84} paddingAngle={2} stroke="#0a0a0a" strokeWidth={1} onClick={(_, i) => setActivo(activo === i ? null : i)} isAnimationActive>
                 {filas.map((f, i) => (
                   <Cell key={f.medio} fill={PALETA[i % PALETA.length]} opacity={activo === null || activo === i ? 1 : 0.25} style={{ cursor: 'pointer', outline: 'none' }} />
                 ))}
@@ -485,7 +507,7 @@ function MediosDePago({ porMedio }) {
           {filas.map((f, i) => (
             <li key={f.medio}>
               <button type="button" className={`leyenda__item${activo === i ? ' leyenda__item--activo' : ''}`} onClick={() => setActivo(activo === i ? null : i)}>
-                <span className="leyenda__color" style={{ background: PALETA[i % PALETA.length] }} />
+                <span className="leyenda__color" data-patron={i % NPAT} />
                 <span style={{ flex: 1, minWidth: 0 }}>
                   {f.medio}
                   <span className="muy-tenue"> · {f.ventas} {f.ventas === 1 ? 'venta' : 'ventas'}</span>
@@ -518,9 +540,9 @@ function PorHora({ datos }) {
             <XAxis dataKey="hora" {...ejes} tickFormatter={(h) => `${h}h`} />
             <YAxis {...ejes} width={52} tickFormatter={(n) => `$${compacto.format(n)}`} />
             <Tooltip cursor={{ fill: 'rgba(22,21,15,0.05)' }} content={<Globo titulo={(f) => `De ${f.hora} a ${f.hora + 1} h`} lineas={(f) => [plata(f.total), `${f.ventas} ${f.ventas === 1 ? 'venta' : 'ventas'}`]} />} />
-            <Bar dataKey="total" radius={[6, 6, 0, 0]}>
+            <Bar dataKey="total" radius={0}>
               {filas.map((f) => (
-                <Cell key={f.hora} fill={f.hora === mejor.hora ? C.acento : C.acentoSuave} />
+                <Cell stroke="#0a0a0a" key={f.hora} fill={f.hora === mejor.hora ? C.acento : C.acentoSuave} />
               ))}
             </Bar>
           </BarChart>
@@ -569,9 +591,9 @@ function CuandoSeVende({ datos }) {
               cursor={{ fill: 'rgba(22,21,15,0.05)' }}
               content={<Globo titulo={(f) => (modo === 'dias' ? mayuscula(DIAS_LARGO[f.clave]) : `De ${f.clave} a ${f.clave + 1} h`)} lineas={(f) => [plata(f.total), `${f.ventas} ${f.ventas === 1 ? 'venta' : 'ventas'}`]} />}
             />
-            <Bar dataKey={medir} radius={[6, 6, 0, 0]}>
+            <Bar dataKey={medir} radius={0}>
               {filas.map((f) => (
-                <Cell key={f.clave} fill={f.clave === mejor.clave && suma > 0 ? C.acento : C.acentoSuave} />
+                <Cell stroke="#0a0a0a" key={f.clave} fill={f.clave === mejor.clave && suma > 0 ? C.acento : C.acentoSuave} />
               ))}
             </Bar>
           </BarChart>
@@ -784,9 +806,9 @@ function Cierres({ cierres, setCierres, setError, cat, slug }) {
                 <XAxis dataKey="desde" {...ejes} tickFormatter={(d) => (tipo === 'semanal' ? fechaCorta(d) : desdeISO(d).toLocaleDateString('es-AR', { month: 'short' }))} />
                 <YAxis {...ejes} width={52} tickFormatter={(n) => `$${compacto.format(n)}`} />
                 <Tooltip cursor={{ fill: 'rgba(22,21,15,0.05)' }} content={<Globo titulo={nombre} lineas={(c) => [plata(c.datos.ventas.total), `${c.datos.ventas.cantidad} ventas${c.datos.completo ? '' : ' · en curso'}`]} />} />
-                <Bar dataKey="total" radius={[6, 6, 0, 0]} onClick={(d) => setVer(cierres.find((c) => c.id === (d.payload || d).id) || null)} style={{ cursor: 'pointer' }}>
+                <Bar dataKey="total" radius={0} onClick={(d) => setVer(cierres.find((c) => c.id === (d.payload || d).id) || null)} style={{ cursor: 'pointer' }}>
                   {serie.map((c) => (
-                    <Cell key={c.id} fill={c.datos.completo ? C.acento : C.acentoSuave} />
+                    <Cell stroke="#0a0a0a" key={c.id} fill={c.datos.completo ? C.acento : C.acentoSuave} />
                   ))}
                 </Bar>
               </BarChart>
