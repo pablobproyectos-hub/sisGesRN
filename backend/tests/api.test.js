@@ -316,4 +316,28 @@ describe('configuración del catálogo', () => {
     expect(cfg.tipos.find((t) => t.id === A.tipos.remera.id).caracteristicas).toHaveLength(2);
     expect(cfg.atributos.map((a) => a.nombre)).toEqual(['Talle', 'Color']);
   });
+
+  test('plantillas, copia de tipos, opciones repetidas y talles por tipo', async () => {
+    const lista = (await request(app).get('/api/catalogo/plantillas').set(auth(A.token))).body;
+    expect(lista.map((p) => p.clave)).toContain('campera');
+    const r = await request(app).post('/api/catalogo/plantillas/campera').set(auth(A.token));
+    expect(r.status).toBe(201);
+    expect((await request(app).post('/api/catalogo/plantillas/campera').set(auth(A.token))).status).toBe(409);
+    const cfg = (await request(app).get('/api/catalogo').set(auth(A.token))).body;
+    const campera = cfg.tipos.find((t) => t.id === r.body.id);
+    expect(campera.caracteristicas.length).toBe(3);
+    expect(campera.talles).toContain(A.v.M.id);
+    const copia = await request(app).post(`/api/catalogo/tipos/${campera.id}/duplicar`).set(auth(A.token)).send({ nombre: 'Campera de abrigo' });
+    expect(copia.status).toBe(201);
+    const cfg2 = (await request(app).get('/api/catalogo').set(auth(A.token))).body;
+    expect(cfg2.tipos.find((t) => t.id === copia.body.id)).toMatchObject({ talles: campera.talles });
+    const calce = cfg2.caracteristicas.find((c) => c.nombre === 'Calce');
+    const antes = calce.opciones.length;
+    await request(app).put(`/api/catalogo/caracteristicas/${calce.id}`).set(auth(A.token)).send({ opcionesNuevas: ['regular', 'Oversize', 'oversize'] });
+    const cfg3 = (await request(app).get('/api/catalogo').set(auth(A.token))).body;
+    expect(cfg3.caracteristicas.find((c) => c.id === calce.id).opciones.length).toBe(antes + 1);
+    const talles = await request(app).put(`/api/catalogo/tipos/${campera.id}`).set(auth(A.token)).send({ talles: [A.v.M.id] });
+    expect(talles.status).toBe(200);
+    expect((await request(app).put(`/api/catalogo/tipos/${campera.id}`).set(auth(A.token)).send({ talles: [999999] })).status).toBe(400);
+  });
 });

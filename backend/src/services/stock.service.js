@@ -11,9 +11,10 @@ const { conComercio } = require('../utils/scopeComercio');
  */
 // carga: mercadería sin compra registrada · compra: con proveedor y costo ·
 // anulacion: vuelve atrás una venta anulada.
-const TIPOS = ['carga', 'compra', 'venta', 'devolucion', 'ajuste', 'anulacion'];
+// reserva / liberacion: pedidos de la tienda online (se aparta y, si no se paga, se devuelve).
+const TIPOS = ['carga', 'compra', 'venta', 'devolucion', 'ajuste', 'anulacion', 'reserva', 'liberacion'];
 
-async function aplicarMovimiento({ comercioId, varianteId, tipo, cantidad, usuarioId, ventaId = null, compraId = null, nota = null, transaction }) {
+async function aplicarMovimiento({ comercioId, varianteId, tipo, cantidad, usuarioId, ventaId = null, compraId = null, pedidoId = null, nota = null, transaction }) {
   if (!transaction) throw new Error('aplicarMovimiento necesita una transacción');
   if (!TIPOS.includes(tipo)) throw AppError.badRequest('Tipo de movimiento inválido');
   if (!Number.isInteger(cantidad) || cantidad === 0) throw AppError.badRequest('Cantidad inválida');
@@ -34,7 +35,7 @@ async function aplicarMovimiento({ comercioId, varianteId, tipo, cantidad, usuar
   }
   await variante.update({ stock: nuevo }, { transaction });
   await MovimientoStock.create(
-    { comercioId, varianteId, tipo, cantidad, stockResultante: nuevo, usuarioId, ventaId, compraId, nota },
+    { comercioId, varianteId, tipo, cantidad, stockResultante: nuevo, usuarioId, ventaId, compraId, pedidoId, nota },
     { transaction }
   );
   return variante;

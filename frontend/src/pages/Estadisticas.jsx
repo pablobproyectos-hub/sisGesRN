@@ -13,17 +13,21 @@ import { Aviso, Chip, Hoja } from '../components/Comunes';
  * carga aparte (React.lazy en App.jsx), así el resto de la app no la descarga.
  */
 
-// Colores del tema (ver :root en estilos.css), en hex porque Recharts pinta SVG.
+// Paleta de datos: la pantalla es blanco y negro, pero un gráfico necesita colores que se distingan a simple vista.
+// Rosa Negra (marca) es el color principal; el resto son tonos sobrios que conviven con él.
 const C = {
-  acento: '#b4532a',
-  acentoSuave: '#e8c6b5',
-  tinta: '#16150f',
-  tinta3: '#8c877c',
-  borde: '#dcd7cc',
-  ok: '#2f6b3f',
-  error: '#a3261b',
+  acento: '#b0305c', // rosa profundo: lo principal / lo mejor
+  acentoSuave: '#ecc9d6',
+  tinta: '#0a0a0a',
+  tinta3: '#767676',
+  borde: '#e3e1dd',
+  ok: '#2f7d59',
+  error: '#c0392b',
+  alerta: '#d28a1f',
 };
-const PALETA = ['#b4532a', '#2f6b3f', '#c9962b', '#3f5f8a', '#7a4a8c', '#8c877c', '#5b8a7a'];
+const NPAT = 7;
+const PALETA = ['#b0305c', '#2f5d8a', '#2f7d59', '#d28a1f', '#6b4c9a', '#c4623f', '#6f7e8c'];
+const Patrones = () => null;
 const compacto = new Intl.NumberFormat('es-AR', { notation: 'compact', maximumFractionDigits: 1 });
 const ejes = { tick: { fill: C.tinta3, fontSize: 11 }, axisLine: false, tickLine: false };
 
@@ -284,7 +288,7 @@ function Barras({ filas, valor, etiqueta, nombre, link, total, apilada, colores 
           <>
             <span className="barras__nombre">{nombre(f, n)}</span>
             <span className="barras__pista">
-              <span className="barras__relleno" style={{ width: `${Math.max(0, (valor(f) / max) * 100)}%`, background: colores ? PALETA[n % PALETA.length] : n === 0 ? C.acento : undefined }} />
+              <span className="barras__relleno" style={{ width: `${Math.max(0, (valor(f) / max) * 100)}%`, background: colores ? PALETA[n % NPAT] : n === 0 ? C.acento : C.acentoSuave }} />
             </span>
             <span className="barras__valor">
               {etiqueta(f)}
@@ -417,7 +421,7 @@ function Resumen({ datos, periodo, irAlDia }) {
                       }
                     />
                     {promedio > 0 && <ReferenceLine y={promedio} stroke={C.tinta3} strokeDasharray="4 4" />}
-                    <Area type="monotone" dataKey={m.valor} stroke={C.acento} strokeWidth={2.2} fill="url(#relleno-ventas)" activeDot={{ r: 5, fill: C.acento, stroke: '#fff', strokeWidth: 2 }} dot={puntos.length <= 14 ? { r: 3, fill: C.acento, strokeWidth: 0 } : false} />
+                    <Area type="linear" dataKey={m.valor} stroke={C.acento} strokeWidth={1.8} fill="url(#relleno-ventas)" activeDot={{ r: 5, fill: C.acento, stroke: '#fff', strokeWidth: 2 }} dot={puntos.length <= 14 ? { r: 3.5, fill: '#fff', stroke: C.acento, strokeWidth: 1.6 } : false} />
                   </AreaChart>
                 </ResponsiveContainer>
               </div>
@@ -469,7 +473,8 @@ function MediosDePago({ porMedio }) {
         <div className="torta__grafico">
           <ResponsiveContainer width="100%" height={180}>
             <PieChart>
-              <Pie data={filas} dataKey="monto" nameKey="medio" innerRadius={56} outerRadius={84} paddingAngle={2} stroke="none" onClick={(_, i) => setActivo(activo === i ? null : i)} isAnimationActive>
+              <defs><Patrones /></defs>
+              <Pie data={filas} dataKey="monto" nameKey="medio" innerRadius={56} outerRadius={84} paddingAngle={2} stroke="#fff" strokeWidth={2} onClick={(_, i) => setActivo(activo === i ? null : i)} isAnimationActive>
                 {filas.map((f, i) => (
                   <Cell key={f.medio} fill={PALETA[i % PALETA.length]} opacity={activo === null || activo === i ? 1 : 0.25} style={{ cursor: 'pointer', outline: 'none' }} />
                 ))}
@@ -485,7 +490,7 @@ function MediosDePago({ porMedio }) {
           {filas.map((f, i) => (
             <li key={f.medio}>
               <button type="button" className={`leyenda__item${activo === i ? ' leyenda__item--activo' : ''}`} onClick={() => setActivo(activo === i ? null : i)}>
-                <span className="leyenda__color" style={{ background: PALETA[i % PALETA.length] }} />
+                <span className="leyenda__color" style={{ background: PALETA[i % NPAT] }} />
                 <span style={{ flex: 1, minWidth: 0 }}>
                   {f.medio}
                   <span className="muy-tenue"> · {f.ventas} {f.ventas === 1 ? 'venta' : 'ventas'}</span>
@@ -518,7 +523,7 @@ function PorHora({ datos }) {
             <XAxis dataKey="hora" {...ejes} tickFormatter={(h) => `${h}h`} />
             <YAxis {...ejes} width={52} tickFormatter={(n) => `$${compacto.format(n)}`} />
             <Tooltip cursor={{ fill: 'rgba(22,21,15,0.05)' }} content={<Globo titulo={(f) => `De ${f.hora} a ${f.hora + 1} h`} lineas={(f) => [plata(f.total), `${f.ventas} ${f.ventas === 1 ? 'venta' : 'ventas'}`]} />} />
-            <Bar dataKey="total" radius={[6, 6, 0, 0]}>
+            <Bar dataKey="total" radius={0}>
               {filas.map((f) => (
                 <Cell key={f.hora} fill={f.hora === mejor.hora ? C.acento : C.acentoSuave} />
               ))}
@@ -569,7 +574,7 @@ function CuandoSeVende({ datos }) {
               cursor={{ fill: 'rgba(22,21,15,0.05)' }}
               content={<Globo titulo={(f) => (modo === 'dias' ? mayuscula(DIAS_LARGO[f.clave]) : `De ${f.clave} a ${f.clave + 1} h`)} lineas={(f) => [plata(f.total), `${f.ventas} ${f.ventas === 1 ? 'venta' : 'ventas'}`]} />}
             />
-            <Bar dataKey={medir} radius={[6, 6, 0, 0]}>
+            <Bar dataKey={medir} radius={0}>
               {filas.map((f) => (
                 <Cell key={f.clave} fill={f.clave === mejor.clave && suma > 0 ? C.acento : C.acentoSuave} />
               ))}
@@ -784,7 +789,7 @@ function Cierres({ cierres, setCierres, setError, cat, slug }) {
                 <XAxis dataKey="desde" {...ejes} tickFormatter={(d) => (tipo === 'semanal' ? fechaCorta(d) : desdeISO(d).toLocaleDateString('es-AR', { month: 'short' }))} />
                 <YAxis {...ejes} width={52} tickFormatter={(n) => `$${compacto.format(n)}`} />
                 <Tooltip cursor={{ fill: 'rgba(22,21,15,0.05)' }} content={<Globo titulo={nombre} lineas={(c) => [plata(c.datos.ventas.total), `${c.datos.ventas.cantidad} ventas${c.datos.completo ? '' : ' · en curso'}`]} />} />
-                <Bar dataKey="total" radius={[6, 6, 0, 0]} onClick={(d) => setVer(cierres.find((c) => c.id === (d.payload || d).id) || null)} style={{ cursor: 'pointer' }}>
+                <Bar dataKey="total" radius={0} onClick={(d) => setVer(cierres.find((c) => c.id === (d.payload || d).id) || null)} style={{ cursor: 'pointer' }}>
                   {serie.map((c) => (
                     <Cell key={c.id} fill={c.datos.completo ? C.acento : C.acentoSuave} />
                   ))}

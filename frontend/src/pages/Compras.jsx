@@ -19,8 +19,14 @@ export default function Compras() {
   const [ver, setVer] = useState(null);
   const [error, setError] = useState(null);
   const [tostada, avisar] = useTostada();
+  const [vista, setVista] = useState('compras');
+  const [saldos, setSaldos] = useState(null);
+  const [aPagar, setAPagar] = useState(null);
 
-  const cargar = () => api('/compras').then(setCompras).catch((e) => setError(e.message));
+  const cargar = () => {
+    api('/compras').then(setCompras).catch((e) => setError(e.message));
+    api('/proveedores/saldos').then(setSaldos).catch(() => {});
+  };
   useEffect(() => {
     cargar();
   }, []);
@@ -49,7 +55,34 @@ export default function Compras() {
         </button>
         <p className="muy-tenue">Lo que compres se suma al stock con su costo, así las estadísticas calculan la ganancia.</p>
         <Aviso>{error}</Aviso>
-        {compras && compras.length > 0 && (
+        <div className="segmentado" style={{ marginTop: 14 }} role="group" aria-label="Ver">
+          <button type="button" aria-pressed={vista === 'compras'} onClick={() => setVista('compras')}>Compras</button>
+          <button type="button" aria-pressed={vista === 'proveedores'} onClick={() => setVista('proveedores')}>
+            Proveedores{deuda > 0 ? ` · debés ${plata(deuda)}` : ''}
+          </button>
+        </div>
+        {vista === 'proveedores' && saldos && (
+          <ul className="lista tarjeta lista--tarjeta seccion">
+            {saldos.length === 0 && <li className="tenue">Todavía no hay proveedores.</li>}
+            {saldos.map((s) => (
+              <li key={s.id ?? 'sin'} className="fila-proveedor">
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div className="una-linea"><strong>{s.nombre}</strong></div>
+                  <div className="muy-tenue">Compraste {plata(s.comprado)} · pagaste {plata(s.pagado)}</div>
+                </div>
+                {s.debe > 0 ? (
+                  <>
+                    <span className="badge badge--alerta">Debés {plata(s.debe)}</span>
+                    <button type="button" className="btn btn--primario btn--chico" onClick={() => setAPagar(s)}>Pagar</button>
+                  </>
+                ) : (
+                  <span className="badge badge--ok">Al día</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {vista === 'compras' && compras && compras.length > 0 && (
           <div className="cifras" style={{ marginTop: 14 }}>
             <div className="cifra">
               <div className="cifra__valor">{plata(compras.reduce((s, c) => s + c.total, 0))}</div>
@@ -63,8 +96,8 @@ export default function Compras() {
             </div>
           </div>
         )}
-        {compras && compras.length === 0 && <div className="vacio">Todavía no hay compras registradas.</div>}
-        {compras && compras.length > 0 && (
+        {vista === 'compras' && compras && compras.length === 0 && <div className="vacio">Todavía no hay compras registradas.</div>}
+        {vista === 'compras' && compras && compras.length > 0 && (
           <ul className="lista tarjeta lista--tarjeta seccion">
             {compras.map((c) => (
               <li key={c.id}>
@@ -94,8 +127,67 @@ export default function Compras() {
           }}
         />
       )}
+      {aPagar && (
+        <PagoProveedor
+          proveedor={aPagar}
+          onCerrar={() => setAPagar(null)}
+          onListo={() => { setAPagar(null); cargar(); avisar('Pago anotado: sale de la caja'); }}
+        />
+      )}
       {tostada}
     </>
+  );
+}
+
+/** Pago a un proveedor: se descuenta de las compras más viejas que se deben y sale de la caja. */
+function PagoProveedor({ proveedor, onCerrar, onListo }) {
+  const [medios, setMedios] = useState([]);
+  const [medio, setMedio] = useState(null);
+  const [monto, setMonto] = useState(proveedor.debe);
+  const [error, setError] = useState(null);
+  const [guardando, setGuardando] = useState(false);
+  useEffect(() => {
+    api('/medios-pago').then((m) => {
+      const ok = m.filter((x) => !x.esCuentaCorriente);
+      setMedios(ok);
+      setMedio((ok.find((x) => x.esEfectivo) || ok[0])?.id ?? null);
+    });
+  }, []);
+  const queda = Math.max(0, proveedor.debe - (Number(monto) || 0));
+  const guardar = async () => {
+    setGuardando(true);
+    setError(null);
+    try {
+      await api(`/proveedores/${proveedor.id ?? 0}/pagos`, { metodo: 'POST', datos: { monto: Number(monto), medioPagoId: medio } });
+      onListo();
+    } catch (e) {
+      setError(e.message);
+      setGuardando(false);
+    }
+  };
+  return (
+    <Hoja titulo={`Pagar a ${proveedor.nombre}`} onCerrar={onCerrar}>
+      <p className="muy-tenue" style={{ marginTop: 0 }}>Hoy le debés {plata(proveedor.debe)}. El pago se descuenta de las compras más viejas.</p>
+      <label className="campo">
+        <span>Cuánto le pagás</span>
+        <input className="input input--precio num" type="number" inputMode="decimal" min="0" value={monto} onChange={(e) => setMonto(e.target.value)} />
+      </label>
+      <div className="chips" style={{ marginBottom: 6 }}>
+        <Chip activo={Number(monto) === proveedor.debe} onClick={() => setMonto(proveedor.debe)}>Todo</Chip>
+        <Chip activo={Number(monto) === Math.round(proveedor.debe / 2)} onClick={() => setMonto(Math.round(proveedor.debe / 2))}>La mitad</Chip>
+      </div>
+      <div className="campo">
+        <span>Con qué</span>
+        <div className="chips">
+          {medios.map((m) => <Chip key={m.id} activo={medio === m.id} onClick={() => setMedio(m.id)}>{m.nombre}</Chip>)}
+        </div>
+      </div>
+      <p className="muy-tenue">Después de este pago le seguís debiendo {plata(queda)}.</p>
+      <Aviso>{error}</Aviso>
+      <button type="button" className="btn btn--acento btn--ancho btn--grande" disabled={guardando || !medio || !(Number(monto) > 0) || Number(monto) > proveedor.debe} onClick={guardar}>
+        {guardando ? 'Guardando…' : `Pagar ${plata(Number(monto) || 0)}`}
+      </button>
+    </Hoja>
   );
 }
 

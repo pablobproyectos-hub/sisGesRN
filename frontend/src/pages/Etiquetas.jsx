@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
+import Logo from '../components/Logo';
 import { api } from '../lib/api';
 import { plata } from '../lib/formato';
 import { useSesion } from '../lib/sesion';
@@ -309,6 +310,7 @@ export default function Etiquetas() {
               e ? (
                 <div className={apretada ? 'etq etq--apretada' : 'etq'} key={k}>
                   <QRCodeSVG value={urlQr(e.codigo)} size={256} level="M" className="etq__qr" />
+                  <Logo invertido className="etq__logo" />
                   <div className="etq__texto">
                     {prefs.comercio && <div className="etq__comercio">{sesion?.comercio.nombre}</div>}
                     <div className="etq__codigo">{e.codigo}</div>

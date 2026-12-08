@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useSesion } from '../lib/sesion';
 import { Aviso } from '../components/Comunes';
+import Logo, { PieMarca } from '../components/Logo';
 
 export default function Login() {
   const { slug } = useParams();
@@ -42,7 +43,7 @@ export default function Login() {
   return (
     <main className="login">
       <form className="login__caja tarjeta" onSubmit={enviar}>
-        <img src="/icono.svg" alt="" className="login__marca" />
+        <Logo completo invertido className="login__marca" style={{ width: 150, margin: '0 auto 18px' }} />
         {noExiste ? (
           <Aviso>No encontramos ningún comercio en esta dirección. Revisá el link.</Aviso>
         ) : (

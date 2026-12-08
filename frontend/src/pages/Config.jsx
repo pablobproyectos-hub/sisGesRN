@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { plural } from '../lib/formato';
@@ -39,9 +39,9 @@ export default function Config() {
   };
 
   const pestanias = [
-    ['tipos', 'Tipos'],
-    ['caracteristicas', 'Características'],
-    ...cat.atributos.map((a) => [`a${a.numero}`, plural(a.nombre)]),
+    ['tipos', 'Tipos', cat.tipos.filter((x) => x.activo).length],
+    ['caracteristicas', 'Características', cat.caracteristicas.length],
+    ...cat.atributos.map((a) => [`a${a.numero}`, plural(a.nombre), a.valores.filter((v) => v.activo).length]),
   ];
   const atributo = cat.atributos.find((a) => pestania === `a${a.numero}`);
   const cerrar = () => setHoja(null);
@@ -51,9 +51,9 @@ export default function Config() {
       <Barra titulo="Configuración" atras={`/c/${slug}/mas`} />
       <main className="contenido" style={{ paddingTop: 14 }}>
         <div className="secciones" role="tablist">
-          {pestanias.map(([k, t]) => (
+          {pestanias.map(([k, t, n]) => (
             <button key={k} type="button" role="tab" aria-selected={pestania === k} className="secciones__item" onClick={() => setPestania(k)}>
-              {t}
+              {t} <span className="secciones__cuenta">{n}</span>
             </button>
           ))}
         </div>
@@ -156,12 +156,13 @@ function Fila({ titulo, detalle, pildora, muestra, apagada, activo, onAlternar, 
   return (
     <div className={`fila-config${apagada ? ' fila-config--apagada' : ''}`}>
       <button type="button" className="fila-config__cuerpo" onClick={onAbrir}>
-        {muestra && <span className="muestra muestra--grande" style={{ background: muestra }} />}
+        {muestra ? <span className="muestra muestra--grande" style={{ background: muestra }} /> : <span className="fila-config__ficha" aria-hidden="true">{String(titulo).trim().charAt(0).toUpperCase()}</span>}
         <span className="fila-config__texto">
           <strong>{titulo}</strong>
           {detalle && <small>{detalle}</small>}
         </span>
         {pildora && <span className="codigo pildora-codigo">{pildora}</span>}
+        <svg className="fila-config__flecha" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
       </button>
       {onAlternar && (
         <label className="interruptor interruptor--solo" aria-label={`${activo ? 'Ocultar' : 'Mostrar'} ${titulo}`}>
@@ -187,9 +188,42 @@ function HojaTipo({ cat, id, hacer, onCerrar }) {
     if (ok) onCerrar();
   };
   const cambiarCaracteristicas = (lista) => hacer(() => api(`/catalogo/tipos/${id}`, { metodo: 'PUT', datos: { caracteristicas: lista } }), 'Guardado');
+  const [plantillas, setPlantillas] = useState([]);
+  useEffect(() => {
+    if (nuevo) api('/catalogo/plantillas').then(setPlantillas).catch(() => {});
+  }, [nuevo]);
+  const usarPlantilla = async (p) => {
+    setGuardando(true);
+    const ok = await hacer(() => api(`/catalogo/plantillas/${p.clave}`, { metodo: 'POST' }), `${p.nombre} agregado, con sus características`);
+    setGuardando(false);
+    if (ok) onCerrar();
+  };
+  const duplicar = async () => {
+    setGuardando(true);
+    const ok = await hacer(() => api(`/catalogo/tipos/${id}/duplicar`, { metodo: 'POST', datos: {} }), 'Copia creada: renombrala y ajustala');
+    setGuardando(false);
+    if (ok) onCerrar();
+  };
+  const talles = cat.atributo(1);
+  const cambiarTalles = (lista) => hacer(() => api(`/catalogo/tipos/${id}`, { metodo: 'PUT', datos: { talles: lista } }), 'Guardado');
 
   return (
     <Hoja titulo={nuevo ? 'Nuevo tipo' : 'Editar tipo'} onCerrar={onCerrar}>
+      {nuevo && plantillas.filter((p) => !cat.tipos.some((x) => x.nombre.toLowerCase() === p.nombre.toLowerCase())).length > 0 && (
+        <>
+          <p className="rotulo-seccion" style={{ marginTop: 0 }}>Empezá desde una plantilla</p>
+          <p className="muy-tenue" style={{ margin: '0 0 10px' }}>Ya trae las características, sus opciones y los talles de siempre. Después lo ajustás.</p>
+          <div className="plantillas">
+            {plantillas.filter((p) => !cat.tipos.some((x) => x.nombre.toLowerCase() === p.nombre.toLowerCase())).map((p) => (
+              <button key={p.clave} type="button" className="plantilla" disabled={guardando} onClick={() => usarPlantilla(p)}>
+                <strong>{p.nombre}</strong>
+                <small>{p.caracteristicas.length ? p.caracteristicas.join(' · ') : 'Sin características'}</small>
+              </button>
+            ))}
+          </div>
+          <p className="rotulo-seccion" style={{ marginTop: 18 }}>O armalo de cero</p>
+        </>
+      )}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -207,6 +241,19 @@ function HojaTipo({ cat, id, hacer, onCerrar }) {
           </button>
         )}
       </form>
+
+      {!nuevo && talles && talles.valores.length > 0 && (
+        <>
+          <p className="rotulo-seccion" style={{ marginTop: 18 }}>{plural(talles.nombre)} que trae marcados</p>
+          <p className="muy-tenue" style={{ margin: '0 0 10px' }}>Al cargar un producto de este tipo, estos ya vienen tildados.</p>
+          <div className="chips">
+            {talles.valores.filter((v) => v.activo).map((v) => {
+              const puesto = (tipo.talles || []).includes(v.id);
+              return <Chip key={v.id} activo={puesto} onClick={() => cambiarTalles(puesto ? tipo.talles.filter((x) => x !== v.id) : [...(tipo.talles || []), v.id])}>{v.nombre}</Chip>;
+            })}
+          </div>
+        </>
+      )}
 
       {!nuevo && (
         <>
@@ -236,11 +283,17 @@ function HojaTipo({ cat, id, hacer, onCerrar }) {
               );
             })}
           </div>
+          <button type="button" className="btn btn--ancho" style={{ marginTop: 18 }} disabled={guardando} onClick={duplicar}>
+            Duplicar este tipo
+          </button>
         </>
       )}
     </Hoja>
   );
 }
+
+/** "Corta, Larga, Sin manga" o uno por renglón → ['Corta', 'Larga', 'Sin manga'] */
+const partirLista = (texto) => [...new Set(texto.split(/[,\n;]/).map((x) => x.trim()).filter(Boolean))];
 
 function HojaCaracteristica({ cat, id, hacer, onCerrar }) {
   const c = cat.caracteristicas.find((x) => x.id === id);
@@ -252,14 +305,14 @@ function HojaCaracteristica({ cat, id, hacer, onCerrar }) {
   const guardarNombre = async () => {
     const n = nombre.trim();
     if (!n) return;
-    const ok = await hacer(() => (nuevo ? api('/catalogo/caracteristicas', { metodo: 'POST', datos: { nombre: n } }) : api(`/catalogo/caracteristicas/${id}`, { metodo: 'PUT', datos: { nombre: n } })), nuevo ? 'Característica agregada' : 'Guardado');
+    const ok = await hacer(() => (nuevo ? api('/catalogo/caracteristicas', { metodo: 'POST', datos: { nombre: n, opcionesNuevas: partirLista(opcion) } }) : api(`/catalogo/caracteristicas/${id}`, { metodo: 'PUT', datos: { nombre: n } })), nuevo ? 'Característica agregada' : 'Guardado');
     if (ok && nuevo) onCerrar();
   };
   const agregarOpcion = async (e) => {
     e.preventDefault();
-    const n = opcion.trim();
-    if (!n) return;
-    const ok = await hacer(() => api(`/catalogo/caracteristicas/${id}`, { metodo: 'PUT', datos: { opcionesNuevas: [n] } }), 'Opción agregada');
+    const lista = partirLista(opcion);
+    if (!lista.length) return;
+    const ok = await hacer(() => api(`/catalogo/caracteristicas/${id}`, { metodo: 'PUT', datos: { opcionesNuevas: lista } }), lista.length === 1 ? 'Opción agregada' : `${lista.length} opciones agregadas`);
     if (ok) setOpcion('');
   };
 
@@ -275,6 +328,13 @@ function HojaCaracteristica({ cat, id, hacer, onCerrar }) {
           <span>Nombre</span>
           <input className="input" value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Ej. Estampa" maxLength={60} autoFocus={nuevo} />
         </label>
+        {nuevo && (
+          <label className="campo">
+            <span>Opciones (opcional)</span>
+            <textarea className="input" rows={3} value={opcion} onChange={(e) => setOpcion(e.target.value)} placeholder="Ej.: Redondo, En V, Polo, Alto" maxLength={600} />
+            <small className="muy-tenue">Separadas por coma o una por renglón. Podés agregar más después.</small>
+          </label>
+        )}
         {(nuevo || nombre.trim() !== c.nombre) && (
           <button type="submit" className="btn btn--primario btn--ancho" disabled={!nombre.trim()}>
             {nuevo ? 'Crear característica' : 'Guardar nombre'}
@@ -333,10 +393,10 @@ function HojaCaracteristica({ cat, id, hacer, onCerrar }) {
               )
             )}
           </div>
-          <form className="opcion-alta" onSubmit={agregarOpcion}>
-            <input className="input" value={opcion} onChange={(e) => setOpcion(e.target.value)} placeholder="Nueva opción…" maxLength={60} />
-            <button type="submit" className="btn btn--acento" disabled={!opcion.trim()}>
-              Agregar
+          <form className="opcion-alta opcion-alta--varias" onSubmit={agregarOpcion}>
+            <textarea className="input" rows={2} value={opcion} onChange={(e) => setOpcion(e.target.value)} placeholder="Nuevas opciones: una o varias, separadas por coma o en renglones distintos" maxLength={600} />
+            <button type="submit" className="btn btn--acento" disabled={!partirLista(opcion).length}>
+              {partirLista(opcion).length > 1 ? `Agregar ${partirLista(opcion).length}` : 'Agregar'}
             </button>
           </form>
         </>

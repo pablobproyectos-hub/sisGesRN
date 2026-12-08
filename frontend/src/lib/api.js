@@ -42,7 +42,7 @@ export function onSesionVencida(fn) {
   alVencerSesion = fn;
 }
 
-export async function api(ruta, { metodo = 'GET', datos, query, archivo } = {}) {
+export async function api(ruta, { metodo = 'GET', datos, query, archivo, campos } = {}) {
   let url = `/api${ruta}`;
   if (query) {
     const params = new URLSearchParams();
@@ -59,14 +59,16 @@ export async function api(ruta, { metodo = 'GET', datos, query, archivo } = {}) 
   let body;
   if (archivo) {
     body = new FormData();
-    body.append('foto', archivo, 'foto.jpg');
+    // Los campos van antes del archivo para que el servidor los lea.
+    for (const [k, v] of Object.entries(campos || {})) if (v !== null && v !== undefined && v !== '') body.append(k, String(v));
+    body.append('foto', archivo, archivo.name || 'foto.jpg');
   } else if (datos !== undefined) {
     headers['Content-Type'] = 'application/json';
     body = JSON.stringify(datos);
   }
 
   const control = new AbortController();
-  const corte = setTimeout(() => control.abort(), archivo ? 60000 : 20000);
+  const corte = setTimeout(() => control.abort(), archivo ? 120000 : 20000);
   let res;
   try {
     res = await fetch(url, { method: metodo, headers, body, signal: control.signal });

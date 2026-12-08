@@ -27,3 +27,6 @@ export const IconoClientes = () => <I><circle cx="9" cy="8" r="3.5" /><path d="M
 export const IconoCheck = () => <I><path d="m5 12.5 4.5 4.5L19 7.5" /></I>;
 export const IconoCandado = () => <I><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></I>;
 export const IconoLlave = () => <I><circle cx="8" cy="15" r="4" /><path d="m11 12 8-8M16 7l3 3M14 9l2 2" /></I>;
+export const IconoGrafico = () => <I><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></I>;
+export const IconoProveedor = () => <I><path d="M2 7h11v9H2zM13 10h4l3 3v3h-7" /><circle cx="6.5" cy="17.5" r="1.7" /><circle cx="16.5" cy="17.5" r="1.7" /></I>;
+export const IconoTipos = () => <I><path d="M4 6h10M4 12h16M4 18h7" /><circle cx="17" cy="6" r="2" /><circle cx="14" cy="18" r="2" /></I>;

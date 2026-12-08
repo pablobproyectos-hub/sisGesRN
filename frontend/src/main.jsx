@@ -4,14 +4,23 @@ import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import { ProveedorSesion } from './lib/sesion';
 import { ProveedorCarrito } from './lib/carrito';
+import { ProveedorBolsa } from './lib/bolsa';
+import '@fontsource-variable/playfair-display';
+import '@fontsource-variable/playfair-display/wght-italic.css';
+import '@fontsource-variable/montserrat';
+import '@fontsource/ibm-plex-mono/400.css';
+import '@fontsource/ibm-plex-mono/500.css';
 import './estilos.css';
+import './tienda.css';
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <BrowserRouter>
       <ProveedorSesion>
         <ProveedorCarrito>
-          <App />
+          <ProveedorBolsa>
+            <App />
+          </ProveedorBolsa>
         </ProveedorCarrito>
       </ProveedorSesion>
     </BrowserRouter>

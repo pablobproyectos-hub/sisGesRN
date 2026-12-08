@@ -14,12 +14,19 @@ import Mas from './pages/Mas';
 import Config from './pages/Config';
 import Caja from './pages/Caja';
 import Compras from './pages/Compras';
+import Proveedores from './pages/Proveedores';
+import ProductosStock from './pages/ProductosStock';
 import Clientes, { FichaCliente } from './pages/Clientes';
 import EstadoCuenta from './pages/EstadoCuenta';
 import Comercio from './pages/Comercio';
 import Usuarios from './pages/Usuarios';
 import Admin from './pages/Admin';
-import { ProductoTienda, Tienda } from './pages/Tienda';
+import { Tienda } from './pages/Tienda';
+import ProductoTienda from './pages/ProductoTienda';
+import { Carrito, Pedido, PedidoTicket } from './pages/TiendaCompra';
+import Pedidos from './pages/Pedidos';
+import { RosasVoladoras } from './components/Rosa';
+import { FiltroRasgon, Intro, TransicionRuta } from './components/Entradas';
 
 // Trae la librería de gráficos: se descarga recién al abrir la pantalla.
 const Estadisticas = lazy(() => import('./pages/Estadisticas'));
@@ -67,11 +74,19 @@ function Inicio() {
 
 export default function App() {
   return (
+    <>
+    <FiltroRasgon />
+    <Intro />
+    <TransicionRuta />
+    <RosasVoladoras />
     <Routes>
       <Route path="/" element={<Inicio />} />
       <Route path="/c/:slug/login" element={<Login />} />
       <Route path="/t/:slug" element={<Tienda />} />
       <Route path="/t/:slug/p/:codigo" element={<ProductoTienda />} />
+      <Route path="/t/:slug/carrito" element={<Carrito />} />
+      <Route path="/t/:slug/pedido" element={<Pedido />} />
+      <Route path="/t/:slug/pedido/:token" element={<PedidoTicket />} />
       <Route path="/admin" element={<Admin />} />
       <Route
         path="/c/:slug"
@@ -87,11 +102,14 @@ export default function App() {
         <Route path="nuevo" element={<ProductoForm />} />
         <Route path="p/:codigo" element={<PorCodigo />} />
         <Route path="vender" element={<Vender />} />
+        <Route path="pedidos" element={<Pedidos />} />
         <Route path="etiquetas" element={<Etiquetas />} />
         <Route path="mas" element={<Mas />} />
         <Route path="config" element={<Config />} />
         <Route path="caja" element={<Caja />} />
         <Route path="compras" element={<Compras />} />
+        <Route path="proveedores" element={<Proveedores />} />
+        <Route path="productos-stock" element={<ProductosStock />} />
         <Route path="clientes" element={<Clientes />} />
         <Route path="clientes/:id" element={<FichaCliente />} />
         <Route path="clientes/:id/estado" element={<EstadoCuenta />} />
@@ -101,5 +119,6 @@ export default function App() {
       </Route>
       <Route path="*" element={<Inicio />} />
     </Routes>
+    </>
   );
 }

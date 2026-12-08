@@ -54,6 +54,7 @@ const TipoProducto = definir('TipoProducto', 'tipos_producto', {
   nombre: DataTypes.STRING,
   orden: { type: DataTypes.INTEGER, defaultValue: 0 },
   activo: { type: DataTypes.BOOLEAN, defaultValue: true },
+  tallesIds: { type: DataTypes.JSONB, defaultValue: [] },
 });
 
 const Caracteristica = definir('Caracteristica', 'caracteristicas', {
@@ -113,6 +114,8 @@ const Foto = definir('Foto', 'fotos', {
   modeloId: DataTypes.INTEGER,
   clave: DataTypes.STRING,
   orden: { type: DataTypes.INTEGER, defaultValue: 0 },
+  colorId: DataTypes.INTEGER,
+  tipo: { type: DataTypes.STRING, defaultValue: 'foto' },
 });
 
 const Variante = definir('Variante', 'variantes', {
@@ -287,6 +290,7 @@ const MovimientoStock = definir('MovimientoStock', 'movimientos_stock', {
   usuarioId: DataTypes.INTEGER,
   ventaId: DataTypes.INTEGER,
   compraId: DataTypes.INTEGER,
+  pedidoId: DataTypes.INTEGER,
   nota: DataTypes.STRING,
 });
 
@@ -320,8 +324,44 @@ MovimientoStock.belongsTo(Variante, { foreignKey: 'varianteId', as: 'variante' }
 MovimientoCliente.belongsTo(Usuario, { foreignKey: 'usuarioId', as: 'usuario' });
 MovimientoCliente.belongsTo(Cliente, { foreignKey: 'clienteId', as: 'cliente' });
 
+const Pedido = definir('Pedido', 'pedidos', {
+  comercioId: DataTypes.UUID,
+  numero: DataTypes.INTEGER,
+  token: DataTypes.STRING,
+  estado: { type: DataTypes.STRING, defaultValue: 'pendiente' },
+  clienteNombre: DataTypes.STRING,
+  clienteTelefono: DataTypes.STRING,
+  clienteEmail: DataTypes.STRING,
+  nota: DataTypes.STRING,
+  subtotal: DataTypes.DECIMAL(12, 2),
+  recargo: { type: DataTypes.DECIMAL(12, 2), defaultValue: 0 },
+  total: DataTypes.DECIMAL(12, 2),
+  medioPago: { type: DataTypes.STRING, defaultValue: 'manual' },
+  pagoReferencia: DataTypes.STRING,
+  pagoUrl: DataTypes.STRING,
+  pagadoEn: DataTypes.DATE,
+  venceEn: DataTypes.DATE,
+  ventaId: DataTypes.INTEGER,
+});
+const PedidoItem = definir('PedidoItem', 'pedido_items', {
+  pedidoId: DataTypes.INTEGER,
+  varianteId: DataTypes.INTEGER,
+  codigo: DataTypes.STRING,
+  descripcion: DataTypes.STRING,
+  talle: DataTypes.STRING,
+  color: DataTypes.STRING,
+  foto: DataTypes.STRING,
+  cantidad: DataTypes.INTEGER,
+  precioUnitario: DataTypes.DECIMAL(12, 2),
+  subtotal: DataTypes.DECIMAL(12, 2),
+});
+Pedido.hasMany(PedidoItem, { foreignKey: 'pedidoId', as: 'items' });
+PedidoItem.belongsTo(Pedido, { foreignKey: 'pedidoId', as: 'pedido' });
+
 module.exports = {
   sequelize,
+  Pedido,
+  PedidoItem,
   Comercio,
   ComercioFuncionalidad,
   Rol,
