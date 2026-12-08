@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useParams } from 'react-router-dom';
+import { useParams } from '../lib/ruta';
 import { api } from '../lib/api';
 import { fechaHora, plata } from '../lib/formato';
 import { Barra } from '../components/Layout';
@@ -94,7 +94,7 @@ export default function Pedidos() {
   const visibles = (lista || []).filter((p) => (filtro === 'todos' ? true : filtro === 'activos' ? ['pendiente', 'pagado'].includes(p.estado) : filtro === 'cerrados' ? ['cancelado', 'vencido', 'entregado'].includes(p.estado) : p.estado === filtro));
   return (
     <>
-      <Barra titulo="Pedidos online" atras={`/c/${slug}`} />
+      <Barra titulo="Pedidos online" atras={`/panel`} />
       <main className="contenido" style={{ paddingTop: 14, paddingBottom: 30 }}>
         <div className="chips chips--fila">
           {[['activos', 'Por atender'], ['pendiente', 'Esperan pago'], ['pagado', 'Para entregar'], ['cerrados', 'Cerrados'], ['todos', 'Todos']].map(([k, t]) => (

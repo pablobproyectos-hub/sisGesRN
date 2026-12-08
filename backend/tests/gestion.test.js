@@ -1,4 +1,3 @@
-const bcrypt = require('bcryptjs');
 const { app, request, sequelize, resetDb, crearComercioDePrueba, crearUsuarioConPermisos, auth } = require('./helpers');
 const { Rol } = require('../src/models');
 const { periodo } = require('../src/services/estadisticas.service');
@@ -285,7 +284,9 @@ describe('estadísticas y cierres', () => {
 });
 
 describe('tienda online', () => {
-  test('apagada por defecto: no se ve nada', async () => {
+  test('prendida de fábrica; si se apaga, no se ve nada', async () => {
+    expect((await request(app).get('/api/c/gestion-a')).body.tienda).toBe(true);
+    await require('../src/services/funcionalidades.service').cambiar(A.comercio.id, 'tienda_online', false);
     expect((await request(app).get('/api/c/gestion-a')).body.tienda).toBe(false);
     expect((await request(app).get('/api/c/gestion-a/tienda/productos')).status).toBe(403);
   });
@@ -374,52 +375,5 @@ describe('pedidos de la tienda online', () => {
     expect(fi.fotos.find((x) => x.id === f2.body.id)).toMatchObject({ tipo: 'video', colorId: v.valor2.id });
     expect((await request(app).put(`/api/modelos/${modelo.id}/fotos/${f1.body.id}/color`).set(auth(A.token)).send({ colorId: v.valor2.id })).status).toBe(204);
     expect((await request(app).put(`/api/modelos/${modelo.id}/fotos/${f1.body.id}/color`).set(auth(A.token)).send({ colorId: 999999 })).status).toBe(400);
-  });
-});
-
-describe('panel /admin', () => {
-  const ADMIN = { email: 'duenio@sistema.test', password: 'clave-del-panel-2026' };
-  beforeAll(() => {
-    process.env.ADMIN_EMAIL = ADMIN.email;
-    process.env.ADMIN_PASSWORD_HASH = bcrypt.hashSync(ADMIN.password, 4);
-  });
-  afterAll(() => {
-    delete process.env.ADMIN_EMAIL;
-    delete process.env.ADMIN_PASSWORD_HASH;
-  });
-
-  test('un token de comercio no sirve en el panel', async () => {
-    expect((await request(app).get('/api/admin/comercios').set(auth(A.token))).status).toBe(401);
-  });
-
-  test('alta de comercio, módulos y suspensión', async () => {
-    const login = await request(app).post('/api/admin/login').send(ADMIN);
-    expect(login.status).toBe(200);
-    const t = login.body.token;
-    expect((await request(app).get('/api/sesion').set(auth(t))).status).toBe(401); // y al revés tampoco
-
-    const nuevo = await request(app)
-      .post('/api/admin/comercios')
-      .set(auth(t))
-      .send({ nombre: 'Otro local', slug: 'otro-local', atributo1Nombre: 'Talle', admin: { email: 'a@otro.test', password: 'una-clave-larga' } });
-    expect(nuevo.status).toBe(201);
-    const lista = (await request(app).get('/api/admin/comercios').set(auth(t))).body;
-    expect(lista.comercios.map((c) => c.slug)).toContain('otro-local');
-
-    await request(app).put(`/api/admin/comercios/${nuevo.body.id}/funcionalidades/tienda_online`).set(auth(t)).send({ habilitada: true });
-    expect((await request(app).get('/api/c/otro-local')).body.tienda).toBe(true);
-
-    await request(app).post(`/api/admin/comercios/${nuevo.body.id}/clave-admin`).set(auth(t)).send({ password: 'clave-nueva-123' });
-    expect((await request(app).post('/api/c/otro-local/auth/login').send({ email: 'a@otro.test', password: 'clave-nueva-123' })).status).toBe(200);
-
-    await request(app).put(`/api/admin/comercios/${nuevo.body.id}/estado`).set(auth(t)).send({ estado: 'suspendido' });
-    expect((await request(app).get('/api/c/otro-local')).status).toBe(404);
-  });
-
-  test('sin variables de entorno el panel no existe', async () => {
-    const guardado = process.env.ADMIN_EMAIL;
-    delete process.env.ADMIN_EMAIL;
-    expect((await request(app).post('/api/admin/login').send(ADMIN)).status).toBe(404);
-    process.env.ADMIN_EMAIL = guardado;
   });
 });

@@ -19,7 +19,7 @@ const FUNCIONALIDADES = [
     nombre: 'Venta online',
     descripcion: 'Tienda pública donde los clientes ven los productos con stock y compran.',
     modulo: 'extra',
-    habilitadaPorDefecto: false,
+    habilitadaPorDefecto: true,
   },
 ];
 

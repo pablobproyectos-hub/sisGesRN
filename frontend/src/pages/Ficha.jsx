@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useParams } from '../lib/ruta';
 import { api } from '../lib/api';
 import { fechaHora, plata, TIPOS_MOVIMIENTO } from '../lib/formato';
 import { useCatalogo, useSesion } from '../lib/sesion';
@@ -30,8 +31,8 @@ export default function Ficha() {
     cargar();
   }, [cargar]);
 
-  if (error) return (<><Barra titulo="Producto" atras={`/c/${slug}`} /><main className="contenido"><Aviso>{error}</Aviso></main></>);
-  if (!ficha || !cat) return <><Barra titulo="Producto" atras={`/c/${slug}`} /><div className="cargando">Cargando…</div></>;
+  if (error) return (<><Barra titulo="Producto" atras={`/panel`} /><main className="contenido"><Aviso>{error}</Aviso></main></>);
+  if (!ficha || !cat) return <><Barra titulo="Producto" atras={`/panel`} /><div className="cargando">Cargando…</div></>;
 
   const detalle = (v) => [v.valor1?.nombre, v.valor2?.nombre].filter(Boolean).join(' · ');
   const agregarAVenta = (v) => {
@@ -43,7 +44,7 @@ export default function Ficha() {
   const duplicar = async () => {
     try {
       const { id: nuevo } = await api(`/modelos/${ficha.id}/duplicar`, { metodo: 'POST' });
-      navegar(`/c/${slug}/m/${nuevo}/editar?duplicado=1`);
+      navegar(`/panel/m/${nuevo}/editar?duplicado=1`);
     } catch (e) {
       avisar(e.message);
     }
@@ -60,10 +61,10 @@ export default function Ficha() {
     <>
       <Barra
         titulo={ficha.codigoBase}
-        atras={`/c/${slug}`}
+        atras={`/panel`}
         acciones={
           puede('editar_productos') && (
-            <Link className="icono-btn" to={`/c/${slug}/m/${ficha.id}/editar`} aria-label="Editar">
+            <Link className="icono-btn" to={`/panel/m/${ficha.id}/editar`} aria-label="Editar">
               <IconoEditar />
             </Link>
           )
@@ -81,7 +82,7 @@ export default function Ficha() {
                 Quedó con el número <span className="codigo">{ficha.codigoBase}</span>.
               </span>
             </span>
-            <Link className="btn btn--chico" to={`/c/${slug}/etiquetas?modelo=${ficha.id}`}>
+            <Link className="btn btn--chico" to={`/panel/etiquetas?modelo=${ficha.id}`}>
               Imprimir etiquetas
             </Link>
           </div>
@@ -136,7 +137,7 @@ export default function Ficha() {
               <span className="acceso__icono"><IconoCaja /></span> Cargar mercadería
             </button>
           )}
-          <Link className="acceso acceso--fila" to={`/c/${slug}/etiquetas?modelo=${ficha.id}`}>
+          <Link className="acceso acceso--fila" to={`/panel/etiquetas?modelo=${ficha.id}`}>
             <span className="acceso__icono"><IconoEtiqueta /></span> Etiquetas
           </Link>
           {puede('editar_productos') && (
@@ -238,7 +239,7 @@ function HojaVariante({ v, titulo, puedeAjustar, puedeVender, onVender, onCerrar
           <IconoCarrito /> {v.stock > 0 ? 'Agregar a la venta' : 'Sin stock para vender'}
         </button>
       )}
-      <Link className="btn btn--ancho" style={{ marginTop: 8 }} to={`/c/${slug}/etiquetas?modelo=${modeloId}&variante=${v.id}`}>
+      <Link className="btn btn--ancho" style={{ marginTop: 8 }} to={`/panel/etiquetas?modelo=${modeloId}&variante=${v.id}`}>
         <IconoEtiqueta /> Imprimir etiqueta de {v.codigo}
       </Link>
       {puedeAjustar && (

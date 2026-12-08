@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useParams } from '../lib/ruta';
 import { api } from '../lib/api';
 import { plata } from '../lib/formato';
 import { achicarFoto } from '../lib/imagen';
@@ -161,7 +162,7 @@ export default function ProductoForm() {
         ({ id: modeloId } = await api('/modelos', { metodo: 'POST', datos: { ...datos, cantidades } }));
       }
       await subirFotos(modeloId);
-      navegar(`/c/${slug}/m/${modeloId}${esEdicion ? '' : '?nuevo=1'}`, { replace: true });
+      navegar(`/panel/m/${modeloId}${esEdicion ? '' : '?nuevo=1'}`, { replace: true });
     } catch (err) {
       setError(err.message);
       setGuardando(false);
@@ -205,7 +206,7 @@ export default function ProductoForm() {
   if (esEdicion && !ficha) {
     return (
       <>
-        <Barra titulo="Editar producto" atras={`/c/${slug}`} />
+        <Barra titulo="Editar producto" atras={`/panel`} />
         <main className="contenido">{error ? <Aviso>{error}</Aviso> : <div className="cargando">Cargando…</div>}</main>
       </>
     );
@@ -224,7 +225,7 @@ export default function ProductoForm() {
 
   return (
     <>
-      <Barra titulo={esEdicion ? `Editar ${ficha.codigoBase}` : 'Cargar producto'} atras={`/c/${slug}`} />
+      <Barra titulo={esEdicion ? `Editar ${ficha.codigoBase}` : 'Cargar producto'} atras={`/panel`} />
       <form className="contenido" onSubmit={guardar} style={{ paddingTop: 14 }}>
         {params.get('duplicado') && (
           <Aviso tipo="info">

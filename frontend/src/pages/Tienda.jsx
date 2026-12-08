@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useParams } from '../lib/ruta';
 import { api } from '../lib/api';
 import { plata } from '../lib/formato';
 import { Chip, EstadoVacio, Hoja } from '../components/Comunes';
@@ -45,7 +46,7 @@ export function BolsaBoton({ slug, flotante = false }) {
     return undefined;
   }, [cantidad]);
   return (
-    <Link className="icono-btn bolsa-btn" to={`/t/${slug}/carrito`} aria-label={`Carrito, ${mostrada} ${mostrada === 1 ? 'prenda' : 'prendas'}`} {...(flotante ? { 'data-bolsa-flotante': true } : { 'data-bolsa': true })}>
+    <Link className="icono-btn bolsa-btn" to={`/carrito`} aria-label={`Carrito, ${mostrada} ${mostrada === 1 ? 'prenda' : 'prendas'}`} {...(flotante ? { 'data-bolsa-flotante': true } : { 'data-bolsa': true })}>
       <IconoCarrito />
       {mostrada > 0 && <span className="bolsa-btn__cuenta num" key={mostrada}>{mostrada}</span>}
     </Link>
@@ -92,7 +93,7 @@ export function Encabezado({ comercio, slug, atras }) {
     <header className="barra">
       <div className="barra__fila">
         {atras && (
-          <Link className="icono-btn" to={`/t/${slug}`} aria-label="Volver al catálogo">
+          <Link className="icono-btn" to={`/`} aria-label="Volver al catálogo">
             <IconoAtras />
           </Link>
         )}
@@ -219,7 +220,7 @@ export function Tienda() {
         </p>
         <div className="grilla-productos">
           {datos?.resultados.map((m) => (
-            <Link key={m.numero} className="producto" to={`/t/${slug}/p/${m.codigo}`}>
+            <Link key={m.numero} className="producto" to={`/p/${m.codigo}`}>
               <div className="producto__foto">{m.foto && <img src={m.foto} alt="" loading="lazy" />}</div>
               <div className="producto__cuerpo">
                 <span className="producto__nombre">{m.nombre}</span>

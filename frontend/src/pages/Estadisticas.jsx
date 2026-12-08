@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useParams } from '../lib/ruta';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { api } from '../lib/api';
 import { fechaCorta, fechaHora, fechaISO, plata, plural } from '../lib/formato';
@@ -165,7 +166,7 @@ export default function Estadisticas() {
 
   return (
     <>
-      <Barra titulo="Estadísticas" atras={`/c/${slug}`} />
+      <Barra titulo="Estadísticas" atras={`/panel`} />
       <main className="contenido" style={{ paddingTop: 12 }}>
         <div className="secciones" role="tablist">
           {PESTANIAS.map(([k, t]) => (
@@ -645,7 +646,7 @@ function Productos({ datos, cat, slug }) {
         <Segmentado opciones={[['unidades', 'Medir por prendas'], ['monto', 'Medir por plata']]} valor={medir} onCambiar={setMedir} />
       </div>
       <Tarjeta titulo="Lo más vendido" detalle="Tocá un producto para abrir su ficha.">
-        <Barras filas={top} valor={valor} etiqueta={etiqueta} nombre={(f, n) => `${n + 1}. ${f.nombre}`} link={(f) => `/c/${slug}/m/${f.id}`} apilada />
+        <Barras filas={top} valor={valor} etiqueta={etiqueta} nombre={(f, n) => `${n + 1}. ${f.nombre}`} link={(f) => `/panel/m/${f.id}`} apilada />
       </Tarjeta>
       {grupos.length > 0 && (
         <Tarjeta
@@ -708,7 +709,7 @@ function Stock({ stock, slug }) {
             <ul className="lista">
               {stock.reponer.map((r) => (
                 <li key={r.varianteId}>
-                  <Link to={`/c/${slug}/m/${r.modeloId}`} style={{ flex: 1, minWidth: 0, textDecoration: 'none' }}>
+                  <Link to={`/panel/m/${r.modeloId}`} style={{ flex: 1, minWidth: 0, textDecoration: 'none' }}>
                     <span className="codigo">{r.codigo}</span> <span className="tenue">{r.nombre}</span>
                     <div className="muy-tenue">Vendidas en 30 días: {r.vendidas}</div>
                   </Link>
@@ -729,7 +730,7 @@ function Stock({ stock, slug }) {
             <ul className="lista">
               {stock.sinMovimiento.map((m) => (
                 <li key={m.id}>
-                  <Link to={`/c/${slug}/m/${m.id}`} style={{ flex: 1, minWidth: 0, textDecoration: 'none' }}>
+                  <Link to={`/panel/m/${m.id}`} style={{ flex: 1, minWidth: 0, textDecoration: 'none' }}>
                     {m.nombre}
                     <div className="muy-tenue">{m.ultimaVenta ? `Última venta ${fechaHora(m.ultimaVenta)}` : 'Nunca se vendió'}</div>
                   </Link>
@@ -887,7 +888,7 @@ function DetalleCierre({ datos, slug }) {
       {datos.top.length > 0 && (
         <section className="seccion">
           <h3 style={{ marginBottom: 8 }}>Lo más vendido</h3>
-          <Barras filas={datos.top.slice(0, 5)} valor={(f) => f.unidades} etiqueta={(f) => `${f.unidades} u.`} nombre={(f) => f.nombre} link={(f) => `/c/${slug}/m/${f.id}`} />
+          <Barras filas={datos.top.slice(0, 5)} valor={(f) => f.unidades} etiqueta={(f) => `${f.unidades} u.`} nombre={(f) => f.nombre} link={(f) => `/panel/m/${f.id}`} />
         </section>
       )}
     </>

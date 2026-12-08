@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { useParams } from '../lib/ruta';
 import { api } from '../lib/api';
 import { useSesion } from '../lib/sesion';
 import { IconoAjustes, IconoCaja, IconoCarrito, IconoCerrar, IconoClientes, IconoEtiqueta, IconoGrafico, IconoHistorial, IconoMas, IconoProveedor, IconoSalir } from './Iconos';
@@ -31,7 +32,7 @@ export function Opcion({ a, href, icono, texto, ayuda, extra, onIr }) {
 export default function MenuPantallas({ onCerrar }) {
   const { slug } = useParams();
   const { sesion, salir, puede } = useSesion();
-  const base = `/c/${slug}`;
+  const base = `/panel`;
   const [caja, setCaja] = useState(null);
   useEffect(() => {
     if (puede('vender')) api('/hoy').then((h) => setCaja(h.caja)).catch(() => {});

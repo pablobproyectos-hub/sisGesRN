@@ -31,18 +31,3 @@ function tokenDelHeader(header) {
 }
 
 module.exports = { firmarTokenUsuario, verificarTokenUsuario, tokenDelHeader };
-
-// --- Panel /admin (dueño del sistema) ----------------------------------------------
-// Audiencia distinta: un token de comercio nunca sirve en /admin y viceversa.
-const AUDIENCIA_ADMIN = 'sisges-admin';
-
-function firmarTokenAdmin(email) {
-  return jwt.sign({ admin: true, email }, obtenerSecretoJwt(), { algorithm: ALGORITMO, issuer: EMISOR, audience: AUDIENCIA_ADMIN, expiresIn: '12h' });
-}
-
-function verificarTokenAdmin(token) {
-  return jwt.verify(token, obtenerSecretoJwt(), { algorithms: [ALGORITMO], issuer: EMISOR, audience: AUDIENCIA_ADMIN });
-}
-
-module.exports.firmarTokenAdmin = firmarTokenAdmin;
-module.exports.verificarTokenAdmin = verificarTokenAdmin;

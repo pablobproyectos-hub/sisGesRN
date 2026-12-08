@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useParams } from '../lib/ruta';
 import { api } from '../lib/api';
 import { plata } from '../lib/formato';
 import { useCatalogo, useSesion } from '../lib/sesion';
@@ -158,13 +159,13 @@ export default function Productos() {
         {!buscando && <ResumenHoy slug={slug} />}
         {!buscando && (
           <div className="accesos" style={{ marginTop: 10 }}>
-            <Link className="acceso acceso--principal" to={`/c/${slug}/vender`}>
+            <Link className="acceso acceso--principal" to={`/panel/vender`}>
               <span className="acceso__icono"><IconoCarrito /></span> Vender
             </Link>
-            <Link className="acceso" to={`/c/${slug}/nuevo`}>
+            <Link className="acceso" to={`/panel/nuevo`}>
               <span className="acceso__icono"><IconoMas /></span> Cargar producto
             </Link>
-            <Link className="acceso" to={`/c/${slug}/etiquetas`}>
+            <Link className="acceso" to={`/panel/etiquetas`}>
               <span className="acceso__icono"><IconoEtiqueta /></span> Etiquetas
             </Link>
           </div>
@@ -261,7 +262,7 @@ export default function Productos() {
               <Link
                 key={m.id}
                 className={`producto${stock <= 0 ? ' producto--agotado' : ''}`}
-                to={`/c/${slug}/m/${m.id}${m.varianteBuscada ? `?v=${m.varianteBuscada.id}` : ''}`}
+                to={`/panel/m/${m.id}${m.varianteBuscada ? `?v=${m.varianteBuscada.id}` : ''}`}
               >
                 <div className="producto__foto">
                   {m.foto ? (
@@ -442,7 +443,7 @@ function AvisoPedidos({ slug }) {
   if (!p.activo || p.total === 0) return null;
   const partes = [p.pendientes > 0 && `${p.pendientes} esperando pago`, p.porEntregar > 0 && `${p.porEntregar} para entregar`].filter(Boolean);
   return (
-    <Link to={`/c/${slug}/pedidos`} className="aviso-pedidos">
+    <Link to={`/panel/pedidos`} className="aviso-pedidos">
       <span className="aviso-pedidos__num num">{p.total}</span>
       <span className="aviso-pedidos__texto">
         <strong>{p.total === 1 ? 'Pedido de la tienda online' : 'Pedidos de la tienda online'}</strong>

@@ -14,7 +14,7 @@
     "crear-comercio": "node src/scripts/crearComercio.js",
     "test": "cross-env NODE_ENV=test jest --runInBand",
     "build:frontend": "cd ../frontend && npm run build",
-    "admin:hash": "node src/scripts/hashAdmin.js"
+    "resetear-clave": "node src/scripts/resetearClave.js"
   },
   "engines": {
     "node": ">=20"

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams } from '../lib/ruta';
 import { api } from '../lib/api';
 import { plural } from '../lib/formato';
 import { useCatalogo, useSesion } from '../lib/sesion';
@@ -48,7 +48,7 @@ export default function Config() {
 
   return (
     <>
-      <Barra titulo="Tipos y características" atras={`/c/${slug}/configuracion`} />
+      <Barra titulo="Tipos y características" atras={`/panel/configuracion`} />
       <main className="contenido" style={{ paddingTop: 14 }}>
         <div className="secciones" role="tablist">
           {pestanias.map(([k, t, n]) => (

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { useParams } from '../lib/ruta';
 import { api } from '../lib/api';
 import { plata } from '../lib/formato';
 import { useBolsa, useFavoritos } from '../lib/bolsa';
@@ -174,14 +175,14 @@ export default function ProductoTienda() {
     volarRosa(botonRef.current);
   };
 
-  const mensaje = p ? `¡Hola! Quería consultar por ${p.nombre} (${variante ? variante.codigo : p.codigo}). ${window.location.origin}/t/${slug}/p/${p.codigo}` : '';
+  const mensaje = p ? `¡Hola! Quería consultar por ${p.nombre} (${variante ? variante.codigo : p.codigo}). ${window.location.origin}/p/${p.codigo}` : '';
 
   return (
     <div className="tienda">
       <Encabezado comercio={c} slug={slug} atras />
       <main className="contenido contenido--ficha" style={{ paddingTop: 14, paddingBottom: 40 }}>
         {errorP && (
-          <EstadoVacio icono={<IconoBuscar />} titulo="Producto no disponible" accion={<Link className="btn btn--primario" to={`/t/${slug}`}>Ver el catálogo</Link>}>
+          <EstadoVacio icono={<IconoBuscar />} titulo="Producto no disponible" accion={<Link className="btn btn--primario" to={`/`}>Ver el catálogo</Link>}>
             {errorP}
           </EstadoVacio>
         )}
@@ -248,7 +249,7 @@ export default function ProductoTienda() {
                 <h2>También te puede <em>gustar</em></h2>
                 <div className="grilla-productos">
                   {relacionados.map((m) => (
-                    <Link key={m.numero} className="producto" to={`/t/${slug}/p/${m.codigo}`}>
+                    <Link key={m.numero} className="producto" to={`/p/${m.codigo}`}>
                       <div className="producto__foto">{m.foto && <img src={m.foto} alt="" loading="lazy" />}</div>
                       <div className="producto__cuerpo">
                         <span className="producto__nombre">{m.nombre}</span>

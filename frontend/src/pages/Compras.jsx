@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { useParams } from '../lib/ruta';
 import { api } from '../lib/api';
 import { fechaHora, plata } from '../lib/formato';
 import { useCatalogo, useSesion } from '../lib/sesion';
@@ -48,7 +49,7 @@ export default function Compras() {
 
   return (
     <>
-      <Barra titulo="Compras" atras={`/c/${slug}`} />
+      <Barra titulo="Compras" atras={`/panel`} />
       <main className="contenido" style={{ paddingTop: 14 }}>
         <button type="button" className="btn btn--acento btn--ancho btn--grande" onClick={() => setNueva(true)}>
           <IconoMas /> Registrar una compra
@@ -311,7 +312,7 @@ function NuevaCompra({ onCancelar, onListo }) {
             )}
           </form>
           <p className="muy-tenue" style={{ margin: '6px 4px 0' }}>
-            ¿Es un producto nuevo? Primero <Link to={`/c/${slug}/nuevo`}>cargalo</Link> con stock 0 y después volvé acá.
+            ¿Es un producto nuevo? Primero <Link to={`/panel/nuevo`}>cargalo</Link> con stock 0 y después volvé acá.
           </p>
           {resultados && (
             <ul className="lista tarjeta" style={{ marginTop: 10, padding: '0 14px' }}>
@@ -510,7 +511,7 @@ function DetalleCompra({ id, slug, onCerrar, onPagado }) {
               <li key={n}>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div>
-                    {i.cantidad}× <Link to={`/c/${slug}/m/${i.modeloId}`} className="codigo">{i.codigo}</Link>
+                    {i.cantidad}× <Link to={`/panel/m/${i.modeloId}`} className="codigo">{i.codigo}</Link>
                   </div>
                   <div className="muy-tenue">
                     {i.nombre} · {plata(i.costoUnitario)} c/u

@@ -1,7 +1,8 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useParams as useParamsRouter } from 'react-router-dom';
 import { useSesion } from './lib/sesion';
-import { almacen, api } from './lib/api';
+import { api } from './lib/api';
+import { SLUG } from './lib/ruta';
 import Layout from './components/Layout';
 import Login from './pages/Login';
 import Productos from './pages/Productos';
@@ -20,7 +21,6 @@ import Clientes, { FichaCliente } from './pages/Clientes';
 import EstadoCuenta from './pages/EstadoCuenta';
 import Comercio from './pages/Comercio';
 import Usuarios from './pages/Usuarios';
-import Admin from './pages/Admin';
 import { Tienda } from './pages/Tienda';
 import ProductoTienda from './pages/ProductoTienda';
 import { Carrito, Pedido, PedidoTicket } from './pages/TiendaCompra';
@@ -31,45 +31,38 @@ import { FiltroRasgon, Intro, TransicionRuta } from './components/Entradas';
 // Trae la librería de gráficos: se descarga recién al abrir la pantalla.
 const Estadisticas = lazy(() => import('./pages/Estadisticas'));
 
-/** Exige sesión del MISMO comercio que la URL; si no, al login de ese comercio. */
+/** Exige sesión en el panel; si no hay, al login. */
 function ConSesion({ children }) {
-  const { slug } = useParams();
   const location = useLocation();
   const { cargando, sesion, error } = useSesion();
   if (cargando) return <div className="cargando">Cargando…</div>;
   if (error) return <div className="contenido"><div className="aviso aviso--error">{error}</div></div>;
-  if (!sesion || sesion.comercio.slug !== slug) {
+  if (!sesion || sesion.comercio.slug !== SLUG) {
     // QR de una etiqueta escaneado por alguien sin sesión (un cliente).
-    const qr = /^\/c\/[^/]+\/p\/([^/]+)$/.exec(location.pathname);
-    if (qr) return <QrSinSesion slug={slug} codigo={decodeURIComponent(qr[1])} />;
-    return <Navigate to={`/c/${slug}/login`} replace state={{ desde: location.pathname + location.search }} />;
+    const qr = /^\/panel\/p\/([^/]+)$/.exec(location.pathname);
+    if (qr) return <QrSinSesion codigo={decodeURIComponent(qr[1])} />;
+    return <Navigate to="/panel/login" replace state={{ desde: location.pathname + location.search }} />;
   }
   return children;
 }
 
 /** Si la tienda online está prendida, el cliente ve el producto ahí; si no, va al login. */
-function QrSinSesion({ slug, codigo }) {
+function QrSinSesion({ codigo }) {
   const [destino, setDestino] = useState(null);
   useEffect(() => {
-    api(`/c/${slug}`)
-      .then((c) => setDestino(c.tienda ? `/t/${slug}/p/${encodeURIComponent(codigo)}` : `/c/${slug}/login`))
-      .catch(() => setDestino(`/c/${slug}/login`));
-  }, [slug, codigo]);
+    api(`/c/${SLUG}`)
+      .then((c) => setDestino(c.tienda ? `/p/${encodeURIComponent(codigo)}` : '/panel/login'))
+      .catch(() => setDestino('/panel/login'));
+  }, [codigo]);
   if (!destino) return <div className="cargando">Cargando…</div>;
-  return <Navigate to={destino} replace state={{ desde: `/c/${slug}/p/${codigo}` }} />;
+  return <Navigate to={destino} replace state={{ desde: `/panel/p/${codigo}` }} />;
 }
 
-function Inicio() {
-  const slug = almacen.slug();
-  if (slug) return <Navigate to={`/c/${slug}`} replace />;
-  return (
-    <main className="login">
-      <div className="login__caja">
-        <h1>Gestión del local</h1>
-        <p className="tenue">Entrá con el link de tu comercio (por ejemplo /c/nombre-del-local).</p>
-      </div>
-    </main>
-  );
+/** Links viejos (/c/<slug>/... y /t/<slug>/...): QR de etiquetas ya impresas, tickets, favoritos. */
+function LinkViejo({ base }) {
+  const resto = useParamsRouter()['*'];
+  const { search } = useLocation();
+  return <Navigate to={(base + (resto ? `/${resto}` : '') || '/') + search} replace />;
 }
 
 export default function App() {
@@ -80,16 +73,17 @@ export default function App() {
     <TransicionRuta />
     <RosasVoladoras />
     <Routes>
-      <Route path="/" element={<Inicio />} />
-      <Route path="/c/:slug/login" element={<Login />} />
-      <Route path="/t/:slug" element={<Tienda />} />
-      <Route path="/t/:slug/p/:codigo" element={<ProductoTienda />} />
-      <Route path="/t/:slug/carrito" element={<Carrito />} />
-      <Route path="/t/:slug/pedido" element={<Pedido />} />
-      <Route path="/t/:slug/pedido/:token" element={<PedidoTicket />} />
-      <Route path="/admin" element={<Admin />} />
+      {/* Tienda pública: la raíz del sitio */}
+      <Route path="/" element={<Tienda />} />
+      <Route path="/p/:codigo" element={<ProductoTienda />} />
+      <Route path="/carrito" element={<Carrito />} />
+      <Route path="/pedido" element={<Pedido />} />
+      <Route path="/pedido/:token" element={<PedidoTicket />} />
+
+      {/* Panel de gestión */}
+      <Route path="/panel/login" element={<Login />} />
       <Route
-        path="/c/:slug"
+        path="/panel"
         element={
           <ConSesion>
             <Layout />
@@ -118,7 +112,10 @@ export default function App() {
         <Route path="comercio" element={<Comercio />} />
         <Route path="usuarios" element={<Usuarios />} />
       </Route>
-      <Route path="*" element={<Inicio />} />
+
+      <Route path="/c/:slug/*" element={<LinkViejo base="/panel" />} />
+      <Route path="/t/:slug/*" element={<LinkViejo base="" />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
     </>
   );

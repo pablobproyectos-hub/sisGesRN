@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { useParams } from '../lib/ruta';
 import { api } from '../lib/api';
 import { plata } from '../lib/formato';
 import { Barra } from '../components/Layout';
@@ -26,7 +27,7 @@ export default function Proveedores() {
 
   return (
     <>
-      <Barra titulo="Proveedores" atras={`/c/${slug}`} acciones={<button type="button" className="btn btn--acento btn--chico2" onClick={() => setEditar({ nombre: '', telefono: '', notas: '' })}><IconoMas /> Nuevo</button>} />
+      <Barra titulo="Proveedores" atras={`/panel`} acciones={<button type="button" className="btn btn--acento btn--chico2" onClick={() => setEditar({ nombre: '', telefono: '', notas: '' })}><IconoMas /> Nuevo</button>} />
       <main className="contenido" style={{ paddingTop: 14 }}>
         <Aviso>{error}</Aviso>
         {lista && (
@@ -74,7 +75,7 @@ export default function Proveedores() {
           ))}
         </div>
         <p className="muy-tenue" style={{ marginTop: 18 }}>
-          Para cargar mercadería nueva andá a <Link to={`/c/${slug}/compras`}>Compras</Link>.
+          Para cargar mercadería nueva andá a <Link to={`/panel/compras`}>Compras</Link>.
         </p>
       </main>
       {editar && <EditarProveedor datos={editar} onCerrar={() => setEditar(null)} onListo={() => { setEditar(null); cargar(); avisar('Guardado'); }} />}

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useParams } from '../lib/ruta';
 import { api } from '../lib/api';
 import { fechaHora, fechaISO, plata } from '../lib/formato';
 import { useSesion } from '../lib/sesion';
@@ -33,7 +34,7 @@ export default function ProductosStock() {
   const cambiar = (v) => setParams(v === 'vendidos' ? {} : { ver: v }, { replace: true });
   return (
     <>
-      <Barra titulo="Productos y stock" atras={`/c/${slug}`} />
+      <Barra titulo="Productos y stock" atras={`/panel`} />
       <main className="contenido" style={{ paddingTop: 12 }}>
         {veVentas && (
           <div className="secciones" role="tablist">
@@ -81,7 +82,7 @@ function MasVendidos({ slug }) {
         <ol className="ranking">
           {top.map((f, n) => (
             <li key={f.id}>
-              <Link to={`/c/${slug}/m/${f.id}`} className="ranking__fila">
+              <Link to={`/panel/m/${f.id}`} className="ranking__fila">
                 <span className={`ranking__puesto${n < 3 ? ' ranking__puesto--top' : ''}`}>{n + 1}</span>
                 <span className="ranking__cuerpo">
                   <span className="ranking__nombre">{f.nombre}</span>
@@ -160,7 +161,7 @@ function StockBuscable({ slug, verCostos }) {
         <ul className="stock-lista">
           {filas.map((m) => (
             <li key={m.id}>
-              <Link to={`/c/${slug}/m/${m.id}`} className="stock-fila">
+              <Link to={`/panel/m/${m.id}`} className="stock-fila">
                 <span className="stock-fila__foto">{m.foto ? <img src={m.foto} alt="" loading="lazy" /> : <IconoPercha />}</span>
                 <span className="stock-fila__texto">
                   <span className="stock-fila__nombre">{m.nombre}</span>
@@ -182,7 +183,7 @@ function StockBuscable({ slug, verCostos }) {
           <ul className="stock-lista">
             {resumen.sinMovimiento.slice(0, 8).map((m) => (
               <li key={m.id}>
-                <Link to={`/c/${slug}/m/${m.id}`} className="stock-fila">
+                <Link to={`/panel/m/${m.id}`} className="stock-fila">
                   <span className="stock-fila__texto">
                     <span className="stock-fila__nombre">{m.nombre}</span>
                     <span className="muy-tenue">{m.ultimaVenta ? `Última venta ${fechaHora(m.ultimaVenta)}` : 'Nunca se vendió'}</span>

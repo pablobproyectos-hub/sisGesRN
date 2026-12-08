@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useParams } from '../lib/ruta';
 import { useSesion } from '../lib/sesion';
 import Logo from './Logo';
 import { useCarrito } from '../lib/carrito';
@@ -74,7 +75,7 @@ export default function Layout() {
   }, [pathname]);
   const { cantidadTotal } = useCarrito();
   const { sesion, puede } = useSesion();
-  const base = `/c/${slug}`;
+  const base = `/panel`;
   const pedidos = usePedidosPorAtender();
   // Celular: solo lo esencial (Productos, Pedidos, Clientes y Productos y stock; el resto, en el menú de arriba a la izquierda). Computadora: menú lateral completo.
   const items = [
