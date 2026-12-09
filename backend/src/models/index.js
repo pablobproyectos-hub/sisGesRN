@@ -162,6 +162,8 @@ const VentaPago = definir('VentaPago', 'venta_pagos', {
   medioPagoId: DataTypes.INTEGER,
   monto: DataTypes.DECIMAL(12, 2),
   cuentaDestinoId: DataTypes.INTEGER,
+  tarjeta: DataTypes.STRING,
+  cuotas: DataTypes.INTEGER,
 });
 
 const MedioPago = definir('MedioPago', 'medios_pago', {
@@ -170,6 +172,7 @@ const MedioPago = definir('MedioPago', 'medios_pago', {
   esEfectivo: { type: DataTypes.BOOLEAN, defaultValue: false },
   pideCuenta: { type: DataTypes.BOOLEAN, defaultValue: false },
   esCuentaCorriente: { type: DataTypes.BOOLEAN, defaultValue: false },
+  planes: { type: DataTypes.JSONB, defaultValue: [] },
   orden: { type: DataTypes.INTEGER, defaultValue: 0 },
   activo: { type: DataTypes.BOOLEAN, defaultValue: true },
 });

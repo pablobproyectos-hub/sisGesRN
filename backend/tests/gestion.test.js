@@ -377,3 +377,46 @@ describe('pedidos de la tienda online', () => {
     expect((await request(app).put(`/api/modelos/${modelo.id}/fotos/${f1.body.id}/color`).set(auth(A.token)).send({ colorId: 999999 })).status).toBe(400);
   });
 });
+
+describe('pago parcial y tarjetas en pedidos online', () => {
+  const base = '/api/c/gestion-a/tienda/pedidos';
+  const cliente = { nombre: 'Ana Pérez', telefono: '3571 123456' };
+  const medios = async () => (await request(app).get('/api/medios-pago').set(auth(A.token))).body;
+  const pedir = async () => (await request(app).post(base).send({ cliente, items: [{ codigo: variante(modelo, 'M', 'Blanco').codigo, cantidad: 1 }] })).body;
+  const cobrar = (numero, datos) => request(app).post(`/api/pedidos/${numero}/pagado`).set(auth(A.token)).send(datos);
+
+  test('paga una parte y el resto queda en la cuenta del cliente', async () => {
+    const efectivo = (await medios()).find((m) => m.esEfectivo);
+    const c = (await request(app).post('/api/clientes').set(auth(A.token)).send({ nombre: 'Parcial Online' })).body;
+    const p = await pedir();
+    expect((await cobrar(p.numero, { medioPagoId: efectivo.id, entrega: 1000 })).status).toBe(400); // falta el cliente
+    const r = await cobrar(p.numero, { medioPagoId: efectivo.id, entrega: 1000, clienteId: c.id });
+    expect(r.status).toBe(200);
+    expect(r.body.find((x) => x.numero === p.numero)).toMatchObject({ estado: 'pagado', aCuenta: p.total - 1000 });
+    const estado = (await request(app).get(`/api/clientes/${c.id}/estado-cuenta`).set(auth(A.token))).body;
+    expect(estado.saldo).toBe(p.total - 1000);
+    await request(app).post(`/api/pedidos/${p.numero}/cancelar`).set(auth(A.token));
+    expect((await request(app).get(`/api/clientes/${c.id}/estado-cuenta`).set(auth(A.token))).body.saldo).toBe(0);
+  });
+
+  test('suma el recargo de la tarjeta y sus cuotas, en el pedido y en la venta del local', async () => {
+    const credito = (await medios()).find((m) => !m.esEfectivo && !m.esCuentaCorriente);
+    const cambiar = (planes) => request(app).put(`/api/medios-pago/${credito.id}`).set(auth(A.token)).send({ nombre: credito.nombre, planes });
+    expect((await cambiar([{ tarjeta: 'Visa', cuotas: 0, recargo: 10 }])).status).toBe(400);
+    expect((await cambiar([{ tarjeta: 'Visa', cuotas: 3, recargo: 10 }])).status).toBe(200);
+    const cuenta = (await request(app).post('/api/cuentas-destino').set(auth(A.token)).send({ nombre: 'Cuenta tarjeta' })).body;
+    const datos = { medioPagoId: credito.id, cuentaDestinoId: cuenta.id };
+    const p = await pedir();
+    expect((await cobrar(p.numero, datos)).status).toBe(400); // falta tarjeta y cuotas
+    const r = await cobrar(p.numero, { ...datos, tarjeta: 'Visa', cuotas: 3 });
+    const conRecargo = Math.round(p.total * 110) / 100;
+    expect(r.body.find((x) => x.numero === p.numero)).toMatchObject({ total: conRecargo });
+
+    const v = variante(modelo, 'M', 'Blanco');
+    const venta = await request(app).post('/api/ventas').set(auth(A.token)).send({ items: [{ varianteId: v.id, cantidad: 1 }], pagos: [{ ...datos, monto: p.total, tarjeta: 'Visa', cuotas: 3 }] });
+    expect(venta.status).toBe(201);
+    expect(venta.body).toMatchObject({ total: conRecargo, recargo: conRecargo - p.total });
+    expect(venta.body.pagos[0]).toMatchObject({ tarjeta: 'Visa', cuotas: 3, monto: conRecargo });
+    await cambiar([]);
+  });
+});

@@ -7,6 +7,8 @@ import { Barra } from '../components/Layout';
 import { Aviso, Chip, EstadoVacio, useTostada } from '../components/Comunes';
 import { IconoCarrito } from '../components/Iconos';
 import ConfirmarModal from '../components/ConfirmarModal';
+import CuentaDelCliente from '../components/CuentaDelCliente';
+import PlanTarjeta, { pidePlan, planElegido, recargoDePlan } from '../components/PlanTarjeta';
 
 const ESTADOS = { pendiente: 'Pendiente de pago', pagado: 'Pagado', entregado: 'Entregado', cancelado: 'Cancelado', vencido: 'Vencido' };
 
@@ -17,10 +19,16 @@ function CobrarPedido({ pedido, onCerrar, onCobrar }) {
   const [medioId, setMedioId] = useState(null);
   const [cuentaId, setCuentaId] = useState(null);
   const [guardando, setGuardando] = useState(false);
+  const [parcial, setParcial] = useState(false); // paga una parte; el resto queda en cuenta corriente
+  const [entrega, setEntrega] = useState('');
+  const [cliente, setCliente] = useState(null);
+  const [plan, setPlan] = useState(null); // { tarjeta, cuotas }
+  const [hayFiado, setHayFiado] = useState(false);
   useEffect(() => {
     api('/medios-pago').then((l) => {
       const ok = l.filter((m) => m.activo !== false && !m.esCuentaCorriente);
       setMedios(ok);
+      setHayFiado(l.some((m) => m.activo !== false && m.esCuentaCorriente));
       setMedioId((ok.find((m) => !m.esEfectivo) || ok[0] || {}).id ?? null);
     }).catch(() => setMedios([]));
     api('/cuentas-destino').then((l) => setCuentas(l.filter((c) => c.activo !== false))).catch(() => {});
@@ -32,22 +40,52 @@ function CobrarPedido({ pedido, onCerrar, onCobrar }) {
   }, [guardando, onCerrar]);
   const medio = (medios || []).find((m) => m.id === medioId);
   const pideCuenta = Boolean(medio?.pideCuenta) && cuentas.length > 0;
-  const listo = medioId && (!pideCuenta || cuentaId);
+  const entregaN = parcial ? Number(entrega) || 0 : pedido.total;
+  const resto = Math.round((pedido.total - entregaN) * 100) / 100;
+  const entregaOk = entregaN > 0 && resto >= 0;
+  const conPlan = pidePlan(medio);
+  const recargo = conPlan ? recargoDePlan(medio, entregaN, plan) : 0;
+  const faltaPlan = conPlan && !planElegido(medio, plan);
+  const listo = medioId && entregaOk && !faltaPlan && (!pideCuenta || cuentaId) && (!parcial || resto === 0 || cliente);
   const confirmar = async () => {
     setGuardando(true);
-    try { await onCobrar({ medioPagoId: medioId, cuentaDestinoId: pideCuenta ? cuentaId : undefined }); } finally { setGuardando(false); }
+    try { await onCobrar({
+        medioPagoId: medioId,
+        cuentaDestinoId: pideCuenta ? cuentaId : undefined,
+        entrega: parcial ? entregaN : undefined,
+        clienteId: parcial && resto > 0 ? cliente.id : undefined,
+        ...(conPlan && plan),
+      }); } finally { setGuardando(false); }
   };
   return createPortal(
     <div className="confirma-fondo" onMouseDown={(e) => e.target === e.currentTarget && !guardando && onCerrar()}>
       <div className="confirma confirma--cobro" role="dialog" aria-modal="true" aria-labelledby="cobro-titulo">
         <h2 id="cobro-titulo" className="confirma__titulo">Cobrar pedido N° {String(pedido.numero).padStart(5, '0')}</h2>
-        <p className="confirma__texto">Entra en la caja de hoy y en las estadísticas como una venta de {plata(pedido.total)}. ¿Cómo te pagaron?</p>
+        <p className="confirma__texto">Entra en la caja de hoy y en las estadísticas como una venta de {plata(pedido.total + recargo)}{recargo > 0 && ` (${plata(recargo)} de recargo de tarjeta)`}. ¿Cómo te pagaron?</p>
         {!medios && <div className="cargando">Cargando…</div>}
-        {medios && (
-          <div className="chips cobro-chips" role="radiogroup" aria-label="Forma de pago">
-            {medios.map((m) => <Chip key={m.id} activo={medioId === m.id} onClick={() => { setMedioId(m.id); setCuentaId(null); }}>{m.nombre}</Chip>)}
+        {medios && hayFiado && (
+          <div className="chips cobro-chips" role="radiogroup" aria-label="Cuánto paga">
+            <Chip activo={!parcial} onClick={() => setParcial(false)}>Paga todo</Chip>
+            <Chip activo={parcial} onClick={() => setParcial(true)}>Paga una parte</Chip>
           </div>
         )}
+        {parcial && (
+          <label className="campo" style={{ marginTop: 14, marginBottom: 0 }}>
+            <span>¿Cuánto entrega ahora?</span>
+            <input className="input input--precio num" type="number" inputMode="decimal" min="0" max={pedido.total} step="any" autoFocus value={entrega} onChange={(e) => setEntrega(e.target.value)} placeholder="$ 0" />
+          </label>
+        )}
+        {parcial && entrega !== '' && (
+          <p className={entregaOk ? 'confirma__texto' : 'texto-alerta'}>
+            {!entregaOk ? `Tiene que ser mayor que cero y hasta ${plata(pedido.total)}.` : resto > 0 ? `Queda debiendo ${plata(resto)}.` : 'Con eso paga todo: no queda deuda.'}
+          </p>
+        )}
+        {medios && (
+          <div className="chips cobro-chips" role="radiogroup" aria-label="Forma de pago">
+            {medios.map((m) => <Chip key={m.id} activo={medioId === m.id} onClick={() => { setMedioId(m.id); setCuentaId(null); setPlan(null); }}>{m.nombre}</Chip>)}
+          </div>
+        )}
+        {conPlan && entregaOk && <PlanTarjeta medio={medio} base={entregaN} valor={plan} onElegir={setPlan} />}
         {pideCuenta && (
           <>
             <p className="confirma__texto" style={{ marginTop: 14 }}>¿A qué cuenta llegó?</p>
@@ -55,6 +93,11 @@ function CobrarPedido({ pedido, onCerrar, onCobrar }) {
               {cuentas.map((c) => <Chip key={c.id} activo={cuentaId === c.id} onClick={() => setCuentaId(c.id)}>{c.nombre}</Chip>)}
             </div>
           </>
+        )}
+        {parcial && entregaOk && resto > 0 && (
+          <div style={{ marginTop: 14 }}>
+            <CuentaDelCliente cliente={cliente} onElegir={setCliente} resto={resto} sugerido={{ nombre: pedido.cliente.nombre, telefono: pedido.cliente.telefono }} />
+          </div>
         )}
         <div className="confirma__botones">
           <button type="button" className="btn btn--grande" onClick={onCerrar} disabled={guardando}>Volver</button>
@@ -117,6 +160,7 @@ export default function Pedidos() {
                 ))}
               </ul>
               {p.nota && <p className="tenue">“{p.nota}”</p>}
+              {p.aCuenta > 0 && <p className="texto-alerta">Pagó una parte: quedó debiendo {plata(p.aCuenta)}.</p>}
               <div className="pedido-fila__pie">
                 <strong className="num">{plata(p.total)}</strong>
                 <div className="botonera">

@@ -18,6 +18,7 @@ const AppError = require('../utils/AppError');
 const { conComercio } = require('../utils/scopeComercio');
 const { aplicarMovimiento } = require('./stock.service');
 const caja = require('./caja.service');
+const { aplicarPlan } = require('../utils/tarjetas');
 
 const redondear = (n) => Math.round(n * 100) / 100;
 const textoCorto = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) || null : null);
@@ -52,7 +53,8 @@ function precioNeto(item, venta) {
  *           al precio que se pagó, y no se puede devolver más de lo vendido).
  *   descuento: { tipo: 'porcentaje' | 'monto', valor } sobre lo que se lleva.
  *   recargo:   { tipo: 'porcentaje' | 'monto', valor } sobre lo que se lleva (se suma al total).
- *   pagos:  [{ medioPagoId, monto, cuentaDestinoId? }] que sumen el total.
+ *   pagos:  [{ medioPagoId, monto, cuentaDestinoId?, tarjeta?, cuotas? }] que sumen el total.
+ *           Si el medio tiene tarjetas cargadas, `monto` va SIN el recargo de las cuotas: se suma acá.
  *           Total negativo = se le devuelve plata al cliente. Sin pagos se toma
  *           todo en efectivo. cuentaDestinoId = a qué cuenta llegó la transferencia.
  *   clienteId: obligatorio si algo va a la cuenta corriente (fiado).
@@ -180,7 +182,7 @@ async function crear(comercioId, usuario, datos = {}) {
         recargo = redondear(valor);
       } else throw AppError.badRequest('Tipo de recargo inválido');
     }
-    const total = redondear(subtotal - descuento + recargo + devuelto);
+    let total = redondear(subtotal - descuento + recargo + devuelto);
 
     // Pagos.
     const medios = await MedioPago.findAll({ where: conComercio(comercioId, { activo: true }), order: [['orden', 'ASC'], ['id', 'ASC']], transaction });
@@ -203,10 +205,21 @@ async function crear(comercioId, usuario, datos = {}) {
       if (Math.sign(monto) !== Math.sign(total)) throw AppError.badRequest('Revisá los montos de los pagos');
       // Al devolver plata no se exige la cuenta (puede salir de cualquiera).
       const cuentaDestinoId = await caja.validarCuenta(comercioId, medioPorId.get(medioPagoId), p.cuentaDestinoId, { obligatoria: monto > 0, transaction });
-      pagosLimpios.push({ medioPagoId, monto, cuentaDestinoId });
+      pagosLimpios.push({ medioPagoId, monto, cuentaDestinoId, pedidoTarjeta: p.tarjeta, pedidoCuotas: p.cuotas });
     }
     const suma = redondear(pagosLimpios.reduce((s, p) => s + p.monto, 0));
     if (Math.abs(suma - total) > 0.009) throw AppError.badRequest(`Los pagos suman ${suma} y el total es ${total}`);
+
+    // Recargo por tarjeta y cuotas: se suma al pago y al total de la venta.
+    for (const p of pagosLimpios) {
+      const plan = aplicarPlan(medioPorId.get(p.medioPagoId), p.monto, { tarjeta: p.pedidoTarjeta, cuotas: p.pedidoCuotas });
+      delete p.pedidoTarjeta;
+      delete p.pedidoCuotas;
+      if (plan.tarjeta) Object.assign(p, { tarjeta: plan.tarjeta, cuotas: plan.cuotas });
+      p.monto = redondear(p.monto + plan.recargo);
+      recargo = redondear(recargo + plan.recargo);
+      total = redondear(total + plan.recargo);
+    }
 
     // Cliente: obligatorio si algo va a la cuenta corriente.
     const aCuenta = pagosLimpios.filter((p) => medioPorId.get(p.medioPagoId).esCuentaCorriente);
@@ -355,7 +368,7 @@ function resumenVenta(v, usuarios, medios, cuentas = new Map(), clientes = new M
     cliente: v.clienteId ? { id: v.clienteId, nombre: clientes.get(v.clienteId) || '—' } : null,
     unidades: items.reduce((s, i) => s + Math.max(0, i.cantidad), 0),
     items: items.map((i) => ({ codigo: i.codigo, descripcion: i.descripcion, cantidad: i.cantidad, subtotal: Number(i.subtotal) })),
-    pagos: (v.pagos || []).map((p) => ({ medio: medios.get(p.medioPagoId) || '—', cuenta: p.cuentaDestinoId ? cuentas.get(p.cuentaDestinoId) || null : null, monto: Number(p.monto) })),
+    pagos: (v.pagos || []).map((p) => ({ medio: medios.get(p.medioPagoId) || '—', cuenta: p.cuentaDestinoId ? cuentas.get(p.cuentaDestinoId) || null : null, monto: Number(p.monto), ...(p.tarjeta && { tarjeta: p.tarjeta, cuotas: p.cuotas }) })),
   };
 }
 

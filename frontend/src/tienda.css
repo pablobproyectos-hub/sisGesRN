@@ -325,6 +325,9 @@
 .confirma--cobro { text-align: left; }
 .confirma--cobro .confirma__titulo, .confirma--cobro .confirma__texto { text-align: center; }
 .cobro-chips { justify-content: center; margin-top: 10px; }
+.confirma--cobro { max-height: calc(100dvh - 40px); overflow-y: auto; }
+.confirma--cobro .plan-tarjeta { text-align: center; }
+.confirma--cobro .plan-tarjeta .chips { justify-content: center; }
 
 /* Pulido de la ficha: zoom suave en escritorio, miniaturas con respuesta, videos redondeados */
 .galeria__pista img, .galeria__pista video { transition: transform 0.6s var(--ease); }

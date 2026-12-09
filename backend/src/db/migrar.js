@@ -12,6 +12,7 @@ const migraciones = [
   { name: '0007-pedidos-online', ...require('./migraciones/0007-pedidos-online') },
   { name: '0008-pedidos-venta-y-medios-por-color', ...require('./migraciones/0008-pedidos-venta-y-medios-por-color') },
   { name: '0009-talles-por-tipo', ...require('./migraciones/0009-talles-por-tipo') },
+  { name: '0010-tarjetas-y-cuotas', ...require('./migraciones/0010-tarjetas-y-cuotas') },
 ];
 
 const umzug = new Umzug({

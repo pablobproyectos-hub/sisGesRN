@@ -172,19 +172,24 @@ export default function Productos() {
         )}
 
         {/* Filtros rápidos: tipo y talle a la vista; el resto en la hoja */}
-        <div className="productos-filtros">
-          <div className="chips chips--fila">
-            <Chip claseExtra="chip--filtro" activo={cantidadFiltros > 0} onClick={() => setVerFiltros(true)}>
-              <IconoFiltro /> Filtros{cantidadFiltros > 0 ? ` · ${cantidadFiltros}` : ''}
-            </Chip>
-            {filtroRapido('tipos', cat.tipos.filter((t) => t.activo))}
-          </div>
+        <div className="tarjeta productos-filtros">
+          <p className="productos-filtros__titulo">Tipo</p>
+          <div className="chips chips--fila">{filtroRapido('tipos', cat.tipos.filter((t) => t.activo))}</div>
           {a1 && (
-            <div className="chips chips--fila">
-              {filtroRapido('v1', a1.valores)}
-              {a2 && filtroRapido('v2', a2.valores, true)}
-            </div>
+            <>
+              <p className="productos-filtros__titulo">{a1.nombre}</p>
+              <div className="chips chips--fila">{filtroRapido('v1', a1.valores)}</div>
+            </>
           )}
+          {a2 && (
+            <>
+              <p className="productos-filtros__titulo">{a2.nombre}</p>
+              <div className="chips chips--fila">{filtroRapido('v2', a2.valores, true)}</div>
+            </>
+          )}
+          <button type="button" className="btn btn--ancho productos-filtros__mas" onClick={() => setVerFiltros(true)}>
+            <IconoFiltro /> Más filtros{cantidadFiltros > 0 ? ` · ${cantidadFiltros}` : ''}
+          </button>
         </div>
 
         {activos.length > 0 && (

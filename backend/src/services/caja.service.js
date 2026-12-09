@@ -1,6 +1,7 @@
 const { Op } = require('sequelize');
 const { sequelize, Caja, Comercio, CuentaDestino, Venta, VentaPago, MedioPago, MovimientoDinero, Usuario } = require('../models');
 const AppError = require('../utils/AppError');
+const { limpiarPlanes } = require('../utils/tarjetas');
 const { conComercio } = require('../utils/scopeComercio');
 
 /**
@@ -32,6 +33,7 @@ async function medios(comercioId, { soloActivos = false } = {}) {
     id: m.id,
     nombre: m.nombre,
     esEfectivo: m.esEfectivo,
+    planes: m.planes || [],
     pideCuenta: m.pideCuenta,
     esCuentaCorriente: m.esCuentaCorriente,
     activo: m.activo,
@@ -46,6 +48,7 @@ async function guardarMedio(comercioId, id, datos = {}) {
   if (datos.esEfectivo !== undefined) campos.esEfectivo = Boolean(datos.esEfectivo);
   if (datos.activo !== undefined) campos.activo = Boolean(datos.activo);
   if (datos.pideCuenta !== undefined) campos.pideCuenta = Boolean(datos.pideCuenta);
+  if (datos.planes !== undefined) campos.planes = limpiarPlanes(datos.planes);
   if (datos.orden !== undefined && Number.isInteger(Number(datos.orden))) campos.orden = Number(datos.orden);
   if (id) {
     const medio = await MedioPago.findOne({ where: conComercio(comercioId, { id }) });
@@ -55,6 +58,7 @@ async function guardarMedio(comercioId, id, datos = {}) {
       delete campos.esEfectivo;
       delete campos.pideCuenta;
     }
+    if (medio.esCuentaCorriente || medio.esEfectivo) delete campos.planes;
     await medio.update(campos);
     return medio;
   }
