@@ -84,7 +84,7 @@ export default function Usuarios() {
         {personas && pestania === 'personas' && (
           <>
             <p className="muy-tenue" style={{ margin: '14px 4px 0' }}>
-              Cada persona entra con su email y su contraseña. Si la das de baja, se le corta la sesión al instante.
+              Cada persona entra con su usuario y su contraseña. Si la das de baja, se le corta la sesión al instante.
             </p>
             <div className="menu-grupo" style={{ marginTop: 12 }}>
               {activas.map((p) => (
@@ -186,7 +186,7 @@ function FilaPersona({ p, yo, onClick }) {
           {p.nombre}
           {yo && <span className="muy-tenue"> · vos</span>}
         </span>
-        <span className="muy-tenue una-linea">{p.email}</span>
+        <span className="muy-tenue una-linea">Usuario: {p.usuario}</span>
         <span className="muy-tenue una-linea">{p.ultimoLogin ? `Ingresó ${fechaHora(p.ultimoLogin)}` : 'Todavía no ingresó'}</span>
       </span>
       <span className={`badge ${p.rol?.esAdmin ? 'badge--ok' : ''}`}>{p.rol?.nombre}</span>
@@ -199,7 +199,7 @@ function FilaPersona({ p, yo, onClick }) {
 function HojaPersona({ persona, roles, yo, onCerrar, onListo }) {
   const nueva = !persona;
   const [nombre, setNombre] = useState(persona?.nombre || '');
-  const [email, setEmail] = useState(persona?.email || '');
+  const [usuario, setUsuario] = useState(persona?.usuario || '');
   const [rolId, setRolId] = useState(persona?.rol?.id ?? roles.find((r) => !r.esAdmin)?.id ?? roles[0]?.id);
   const [password, setPassword] = useState('');
   const [verClave, setVerClave] = useState(false);
@@ -224,14 +224,14 @@ function HojaPersona({ persona, roles, yo, onCerrar, onListo }) {
     ejecutar(
       () =>
         nueva
-          ? api('/usuarios', { metodo: 'POST', datos: { nombre, email, rolId, password } })
-          : api(`/usuarios/${persona.id}`, { metodo: 'PUT', datos: { nombre, email, rolId } }),
+          ? api('/usuarios', { metodo: 'POST', datos: { nombre, usuario, rolId, password } })
+          : api(`/usuarios/${persona.id}`, { metodo: 'PUT', datos: { nombre, usuario, rolId } }),
       nueva ? `${nombre} ya puede ingresar` : 'Cambios guardados'
     );
   const darDeBaja = () => ejecutar(() => api(`/usuarios/${persona.id}`, { metodo: 'PUT', datos: { activo: !persona.activo } }), persona.activo ? `${persona.nombre} ya no puede ingresar` : `${persona.nombre} volvió a tener acceso`);
   const cambiarClave = () => ejecutar(() => api(`/usuarios/${persona.id}/clave`, { metodo: 'POST', datos: { password: nuevaClave } }), 'Contraseña cambiada');
 
-  const completo = nombre.trim() && email.trim() && rolId && (!nueva || password.length >= 8);
+  const completo = nombre.trim() && usuario.trim().length >= 3 && rolId && (!nueva || password.length >= 6);
 
   return (
     <Hoja titulo={nueva ? 'Nueva persona' : persona.nombre} onCerrar={onCerrar} bloqueada={guardando}>
@@ -240,12 +240,12 @@ function HojaPersona({ persona, roles, yo, onCerrar, onListo }) {
         <input className="input" value={nombre} maxLength={80} onChange={(e) => setNombre(e.target.value)} autoComplete="off" />
       </label>
       <label className="campo">
-        <span>Email (con este ingresa)</span>
-        <input className="input" type="email" value={email} maxLength={120} onChange={(e) => setEmail(e.target.value)} autoComplete="off" />
+        <span>Usuario (con este ingresa, sin espacios)</span>
+        <input className="input" type="text" value={usuario} maxLength={30} onChange={(e) => setUsuario(e.target.value.replace(/\s/g, ''))} autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="Ej.: lucia" />
       </label>
       {nueva && (
         <label className="campo">
-          <span>Contraseña (mínimo 8 caracteres)</span>
+          <span>Contraseña (mínimo 6 caracteres)</span>
           <div className="campo-clave">
             <input className="input" type={verClave ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
             <button type="button" className="campo-clave__ver" onClick={() => setVerClave(!verClave)}>
@@ -278,8 +278,8 @@ function HojaPersona({ persona, roles, yo, onCerrar, onListo }) {
           <div className="tarjeta" style={{ marginTop: 20 }}>
             <h3 style={{ fontSize: '1rem', marginBottom: 4 }}>Cambiar contraseña</h3>
             <p className="muy-tenue" style={{ marginTop: 0 }}>La anterior deja de servir. Avisale la nueva.</p>
-            <input className="input" type="text" autoComplete="off" placeholder="Nueva contraseña (mínimo 8)" value={nuevaClave} onChange={(e) => setNuevaClave(e.target.value)} />
-            <button type="button" className="btn btn--ancho" style={{ marginTop: 8 }} disabled={guardando || nuevaClave.length < 8} onClick={cambiarClave}>
+            <input className="input" type="text" autoComplete="off" placeholder="Nueva contraseña (mínimo 6)" value={nuevaClave} onChange={(e) => setNuevaClave(e.target.value)} />
+            <button type="button" className="btn btn--ancho" style={{ marginTop: 8 }} disabled={guardando || nuevaClave.length < 6} onClick={cambiarClave}>
               Cambiar contraseña
             </button>
           </div>

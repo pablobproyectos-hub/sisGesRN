@@ -12,7 +12,7 @@ export default function Login() {
   const { sesion, ingresar } = useSesion();
   const [comercio, setComercio] = useState(null);
   const [noExiste, setNoExiste] = useState(false);
-  const [email, setEmail] = useState('');
+  const [usuario, setUsuario] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState(null);
   const [enviando, setEnviando] = useState(false);
@@ -33,7 +33,7 @@ export default function Login() {
     setError(null);
     setEnviando(true);
     try {
-      await ingresar(slug, email, password);
+      await ingresar(slug, usuario, password);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -43,37 +43,32 @@ export default function Login() {
 
   return (
     <main className="login">
-      <form className="login__caja tarjeta" onSubmit={enviar}>
-        <Logo completo invertido className="login__marca" style={{ width: 150, margin: '0 auto 18px' }} />
+      <form className="login__caja" onSubmit={enviar}>
+        <Logo className="login__marca" titulo="" aria-hidden="true" />
         {noExiste ? (
           <Aviso>No encontramos ningún comercio en esta dirección. Revisá el link.</Aviso>
         ) : (
           <>
             <h1>{comercio ? comercio.nombre : ' '}</h1>
-            <p className="tenue" style={{ marginTop: 4, marginBottom: 24 }}>
-              Ingresá para ver productos, precios y stock.
-            </p>
-            <label className="campo">
-              <span>Email</span>
-              <input className="input" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
+            <label className="login__campo">
+              <span>Usuario</span>
+              <input type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} value={usuario} onChange={(e) => setUsuario(e.target.value)} required />
             </label>
-            <label className="campo">
+            <label className="login__campo">
               <span>Contraseña</span>
-              <div className="campo-clave">
-                <input className="input" type={verClave ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-                <button type="button" className="campo-clave__ver" onClick={() => setVerClave(!verClave)} aria-label={verClave ? 'Ocultar contraseña' : 'Mostrar contraseña'}>
-                  {verClave ? 'Ocultar' : 'Ver'}
-                </button>
-              </div>
+              <input type={verClave ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+              <button type="button" className="login__ver" onClick={() => setVerClave(!verClave)} aria-label={verClave ? 'Ocultar contraseña' : 'Mostrar contraseña'}>
+                {verClave ? 'Ocultar' : 'Ver'}
+              </button>
             </label>
             <Aviso>{error}</Aviso>
-            <button className="btn btn--primario btn--ancho btn--grande" disabled={enviando}>
+            <button className="login__entrar" disabled={enviando}>
               {enviando ? 'Ingresando…' : 'Ingresar'}
             </button>
             {comercio?.tienda && (
-              <p className="muy-tenue" style={{ textAlign: 'center', margin: '16px 0 0' }}>
-                ¿Sos cliente? <Link to={`/`}>Mirá el catálogo</Link>
-              </p>
+              <Link className="login__catalogo" to="/">
+                Ver el catálogo
+              </Link>
             )}
           </>
         )}

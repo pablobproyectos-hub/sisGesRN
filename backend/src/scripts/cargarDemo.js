@@ -4,8 +4,10 @@
  *
  *   npm run demo
  *
+ * Cuentas: ADMIN (todo) y VENDEDOR (solo vender y ver productos), definidas abajo.
+ *
  * Borra y vuelve a crear SOLO el comercio "local-demo" (no toca otros).
- * Ingreso: http://localhost:5173/c/local-demo  —  usuario y contraseña abajo.
+ * Ingreso: http://localhost:5173/panel
  */
 const fs = require('fs');
 const path = require('path');
@@ -19,10 +21,12 @@ const comprasService = require('../services/compras.service');
 const comerciosService = require('../services/comercios.service');
 const funcionalidades = require('../services/funcionalidades.service');
 const estadisticasService = require('../services/estadisticas.service');
-const { MedioPago, Variante, VentaPago } = require('../models');
+const { MedioPago, Variante, VentaPago, Rol, Usuario } = require('../models');
+const { hashPassword } = require('../services/auth.service');
 
 const SLUG = 'local-demo';
-const ADMIN = { nombre: 'Administración', email: 'admin@local-demo.test', password: 'demo-local-2026' };
+const ADMIN = { nombre: 'Administración', usuario: 'admin', password: 'admin123' };
+const VENDEDOR = { nombre: 'Vendedora', usuario: 'vendedor', password: 'vendedor123' };
 
 async function borrarComercio(slug) {
   const comercio = await Comercio.findOne({ where: { slug } });
@@ -61,6 +65,10 @@ async function main() {
     admin: ADMIN,
   });
   const cid = comercio.id;
+
+  // Una cuenta de vendedora, para ver qué se le restringe.
+  const rolVendedor = await Rol.create({ comercioId: cid, nombre: 'Vendedor', esAdmin: false, permisos: ['ver_productos', 'vender'], topeDescuento: 10 });
+  await Usuario.create({ comercioId: cid, rolId: rolVendedor.id, nombre: VENDEDOR.nombre, usuario: VENDEDOR.usuario, passwordHash: await hashPassword(VENDEDOR.password) });
 
   // --- Talles y colores -------------------------------------------------------------
   const talles = {};
@@ -162,7 +170,7 @@ async function main() {
 
   const total = await Modelo.count({ where: { comercioId: cid } });
   console.log(`\nListo: "Local Demo" con ${total} modelos, ventas de ejemplo y la tienda online prendida.`);
-  console.log(`Ingreso: /c/${SLUG}  ·  ${ADMIN.email}  (contraseña en src/scripts/cargarDemo.js)\n`);
+  console.log(`Ingreso: /panel  ·  usuarios "${ADMIN.usuario}" y "${VENDEDOR.usuario}"  (contraseñas en src/scripts/cargarDemo.js)\n`);
 }
 
 /** Cierres de las últimas 6 semanas y de los últimos 2 meses (más el actual), para ver cómo vienen. */

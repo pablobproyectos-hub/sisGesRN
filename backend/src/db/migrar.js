@@ -16,6 +16,7 @@ const migraciones = [
   { name: '0011-genero-y-oportunidades', ...require('./migraciones/0011-genero-y-oportunidades') },
   { name: '0012-pago-online', ...require('./migraciones/0012-pago-online') },
   { name: '0013-dni-en-pedidos', ...require('./migraciones/0013-dni-en-pedidos') },
+  { name: '0014-usuario-en-vez-de-email', ...require('./migraciones/0014-usuario-en-vez-de-email') },
 ];
 
 const umzug = new Umzug({

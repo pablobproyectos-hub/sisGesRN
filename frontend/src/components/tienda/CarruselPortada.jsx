@@ -18,7 +18,8 @@ function useEscritorio() {
 
 /**
  * Fotos de portada que pasan solas, sin fin: de a una en el celular y de a tres en la compu.
- * Se puede deslizar con el dedo, usar las flechas o pausarlo.
+ * Se puede deslizar con el dedo, usar las flechas. No pasan
+ * solas si el dispositivo tiene las animaciones reducidas.
  */
 function Pista({ fotos, porVista }) {
   const n = fotos.length;
@@ -26,7 +27,6 @@ function Pista({ fotos, porVista }) {
   const lista = gira ? [...fotos, ...fotos.slice(0, porVista)] : fotos;
   const [i, setI] = useState(0);
   const [anima, setAnima] = useState(true);
-  const [pausa, setPausa] = useState(sinMovimiento);
   const toque = useRef(null);
   const deslizo = useRef(false);
 
@@ -39,10 +39,10 @@ function Pista({ fotos, porVista }) {
   };
 
   useEffect(() => {
-    if (!gira || pausa) return undefined;
+    if (!gira || sinMovimiento()) return undefined;
     const t = setTimeout(siguiente, CADA_MS);
     return () => clearTimeout(t);
-  }, [i, gira, pausa]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [i, gira]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Al llegar a las copias del final se vuelve al principio sin que se note.
   const alTerminar = (e) => {
@@ -79,7 +79,6 @@ function Pista({ fotos, porVista }) {
       {gira && (
         <div className="z-hero__controles">
           <button type="button" onClick={anterior} aria-label="Foto anterior">←</button>
-          <button type="button" onClick={() => setPausa((p) => !p)} aria-pressed={pausa}>{pausa ? 'Seguir' : 'Pausa'}</button>
           <span className="num">{String((i % n) + 1).padStart(2, '0')} / {String(n).padStart(2, '0')}</span>
           <button type="button" onClick={siguiente} aria-label="Foto siguiente">→</button>
         </div>
