@@ -16,6 +16,7 @@ const {
 } = require('../models');
 const AppError = require('../utils/AppError');
 const { conComercio } = require('../utils/scopeComercio');
+const { precioVigente } = require('../utils/precios');
 const { aplicarMovimiento } = require('./stock.service');
 const caja = require('./caja.service');
 const { aplicarPlan } = require('../utils/tarjetas');
@@ -96,7 +97,7 @@ async function crear(comercioId, usuario, datos = {}) {
     for (const id of llevar.keys()) if (!porId.get(id).activo) throw AppError.badRequest(`${porId.get(id).codigo} está dado de baja`);
 
     const modelos = new Map(
-      (await Modelo.findAll({ where: conComercio(comercioId, { id: [...new Set(variantes.map((v) => v.modeloId))] }), attributes: ['id', 'nombre', 'precio'], transaction })).map((m) => [m.id, m])
+      (await Modelo.findAll({ where: conComercio(comercioId, { id: [...new Set(variantes.map((v) => v.modeloId))] }), attributes: ['id', 'nombre', 'precio', 'precioOferta'], transaction })).map((m) => [m.id, m])
     );
     const valores = new Map((await ValorAtributo.findAll({ where: conComercio(comercioId), attributes: ['id', 'nombre'], transaction })).map((v) => [v.id, v.nombre]));
     const describir = (v) => {
@@ -107,7 +108,7 @@ async function crear(comercioId, usuario, datos = {}) {
     // Lo que se lleva, al precio actual.
     const items = [...llevar].map(([varianteId, cantidad]) => {
       const v = porId.get(varianteId);
-      const precioUnitario = Number(modelos.get(v.modeloId).precio);
+      const precioUnitario = precioVigente(modelos.get(v.modeloId));
       return { varianteId, codigo: v.codigo, descripcion: describir(v), cantidad, precioUnitario, subtotal: redondear(precioUnitario * cantidad), ventaItemOrigenId: null };
     });
 
@@ -126,7 +127,7 @@ async function crear(comercioId, usuario, datos = {}) {
     const pedidoPorOrigen = new Map();
     for (const d of devolver) {
       const v = porId.get(d.varianteId);
-      let precioUnitario = Number(modelos.get(v.modeloId).precio);
+      let precioUnitario = precioVigente(modelos.get(v.modeloId));
       if (d.ventaItemId) {
         const origen = origenes.get(d.ventaItemId);
         if (!origen) throw AppError.notFound('No encontramos la venta original');

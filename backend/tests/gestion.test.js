@@ -304,11 +304,12 @@ describe('tienda online', () => {
     expect(p).not.toHaveProperty('costo');
     expect(p.variantes[0]).not.toHaveProperty('stock');
   });
+
 });
 
 describe('pedidos de la tienda online', () => {
   const base = '/api/c/gestion-a/tienda/pedidos';
-  const cliente = { nombre: 'Ana Pérez', telefono: '3571 123456' };
+  const cliente = { nombre: 'Ana Pérez', dni: '30.123.456', telefono: '3571 123456' };
   test('reserva stock, devuelve el ticket y se puede cancelar', async () => {
     await require('../src/services/funcionalidades.service').cambiar(A.comercio.id, 'tienda_online', true);
     const v = variante(modelo, 'M', 'Blanco');
@@ -328,6 +329,7 @@ describe('pedidos de la tienda online', () => {
   test('rechaza lo que no hay, datos faltantes y no deja a otro comercio ver el pedido', async () => {
     const v = variante(modelo, 'M', 'Blanco');
     expect((await request(app).post(base).send({ cliente, items: [{ codigo: v.codigo, cantidad: 999 }] })).status).toBe(400);
+    expect((await request(app).post(base).send({ cliente: { ...cliente, dni: '123' }, items: [{ codigo: v.codigo, cantidad: 1 }] })).status).toBe(400);
     expect((await request(app).post(base).send({ cliente: { nombre: '' }, items: [{ codigo: v.codigo, cantidad: 1 }] })).status).toBe(400);
     expect((await request(app).post(base).send({ cliente, items: [] })).status).toBe(400);
     const ok = await request(app).post(base).send({ cliente, items: [{ codigo: v.codigo, cantidad: 1 }] });
@@ -380,7 +382,7 @@ describe('pedidos de la tienda online', () => {
 
 describe('pago parcial y tarjetas en pedidos online', () => {
   const base = '/api/c/gestion-a/tienda/pedidos';
-  const cliente = { nombre: 'Ana Pérez', telefono: '3571 123456' };
+  const cliente = { nombre: 'Ana Pérez', dni: '30.123.456', telefono: '3571 123456' };
   const medios = async () => (await request(app).get('/api/medios-pago').set(auth(A.token))).body;
   const pedir = async () => (await request(app).post(base).send({ cliente, items: [{ codigo: variante(modelo, 'M', 'Blanco').codigo, cantidad: 1 }] })).body;
   const cobrar = (numero, datos) => request(app).post(`/api/pedidos/${numero}/pagado`).set(auth(A.token)).send(datos);
@@ -418,5 +420,67 @@ describe('pago parcial y tarjetas en pedidos online', () => {
     expect(venta.body).toMatchObject({ total: conRecargo, recargo: conRecargo - p.total });
     expect(venta.body.pagos[0]).toMatchObject({ tarjeta: 'Visa', cuotas: 3, monto: conRecargo });
     await cambiar([]);
+  });
+});
+
+// Al final: crea un pedido, y las pruebas de pedidos cuentan la numeración desde 1.
+describe('secciones de la tienda online', () => {
+  test('secciones: hombre/mujer, novedades y oportunidades (se cobra el precio de oferta)', async () => {
+    const lista = async (query) => (await request(app).get('/api/c/gestion-a/tienda/productos').query(query)).body.resultados;
+    const editar = (datos) => request(app).put(`/api/modelos/${modelo.id}`).set(auth(A.token)).send(datos);
+    const original = await ficha(modelo.id);
+    const esta = (r) => r.some((m) => m.numero === original.numero);
+
+    // Recién cargado: es de mujer, nuevo y sin oferta.
+    expect(esta(await lista({ genero: 'mujer', novedades: '1' }))).toBe(true);
+    expect(esta(await lista({ genero: 'hombre' }))).toBe(false);
+    expect(esta(await lista({ ofertas: '1' }))).toBe(false);
+
+    expect((await editar({ precioOferta: original.precio })).status).toBe(400);
+    expect((await editar({ genero: 'otro' })).status).toBe(400);
+    expect((await editar({ genero: 'unisex', precioOferta: original.precio - 100 })).status).toBe(200);
+    expect(esta(await lista({ genero: 'hombre' }))).toBe(true);
+    const enOferta = (await lista({ ofertas: '1' })).find((m) => m.numero === original.numero);
+    expect(enOferta).toMatchObject({ precio: original.precio - 100, precioAntes: original.precio, nuevo: true });
+    expect((await request(app).get('/api/c/gestion-a/tienda')).body.menu.hombre.ofertas).toBe(true);
+
+    const v = variante(modelo, 'M', 'Negro');
+    const pedido = await request(app).post('/api/c/gestion-a/tienda/pedidos').send({ cliente: { nombre: 'Ana Pérez', dni: '30.123.456', telefono: '3571 123456' }, items: [{ codigo: v.codigo, cantidad: 1 }] });
+    expect(pedido.body.total).toBe(original.precio - 100);
+    await request(app).post(`/api/c/gestion-a/tienda/pedidos/${pedido.body.token}/cancelar`);
+
+    expect((await editar({ genero: 'mujer', precioOferta: null })).status).toBe(200);
+    expect(esta(await lista({ ofertas: '1' }))).toBe(false);
+  });
+});
+
+describe('pago en la tienda online', () => {
+  const cuenta = (datos) => request(app).post('/api/cuentas-destino').set(auth(A.token)).send(datos);
+  const pedir = async (forma, anterior) => {
+    const v = variante(modelo, 'M', 'Negro');
+    const r = await request(app).post('/api/c/gestion-a/tienda/pedidos').send({ forma, anterior, cliente: { nombre: 'Ana Pérez', dni: '30.123.456', telefono: '3571 123456' }, items: [{ codigo: v.codigo, cantidad: 1 }] });
+    expect(r.status).toBe(201);
+    return r.body;
+  };
+  const cancelar = (p) => request(app).post(`/api/c/gestion-a/tienda/pedidos/${p.token}/cancelar`);
+
+  test('los alias se turnan y quien rehace la compra se queda con el mismo', async () => {
+    await cuenta({ nombre: 'Uno', detalle: 'alias.uno' });
+    await cuenta({ nombre: 'Dos', detalle: 'alias.dos' });
+    await cuenta({ nombre: 'Interna', detalle: 'alias.interno', enTienda: false });
+
+    const a = await pedir('transferencia');
+    const b = await pedir('transferencia');
+    expect([a.aliasPago, b.aliasPago].sort()).toEqual(['alias.dos', 'alias.uno']);
+    const c = await pedir('transferencia');
+    expect(c.aliasPago).toBe(a.aliasPago);
+
+    const d = await pedir('transferencia', b.token);
+    expect(d).toMatchObject({ aliasPago: b.aliasPago, medioPago: 'transferencia' });
+    expect((await request(app).get(`/api/c/gestion-a/tienda/pedidos/${b.token}`)).body.estado).toBe('cancelado');
+
+    const local = await pedir('local');
+    expect(local).toMatchObject({ medioPago: 'local', aliasPago: null, estado: 'pendiente' });
+    for (const p of [a, c, d, local]) await cancelar(p);
   });
 });

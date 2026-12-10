@@ -97,6 +97,8 @@ const Modelo = definir('Modelo', 'modelos', {
   nombre: DataTypes.STRING,
   nombreAuto: { type: DataTypes.BOOLEAN, defaultValue: true },
   precio: DataTypes.DECIMAL(12, 2),
+  precioOferta: DataTypes.DECIMAL(12, 2),
+  genero: { type: DataTypes.STRING, defaultValue: 'mujer' },
   costo: DataTypes.DECIMAL(12, 2),
   ubicacion: DataTypes.STRING,
   notas: DataTypes.TEXT,
@@ -183,6 +185,7 @@ const CuentaDestino = definir('CuentaDestino', 'cuentas_destino', {
   detalle: DataTypes.STRING,
   orden: { type: DataTypes.INTEGER, defaultValue: 0 },
   activo: { type: DataTypes.BOOLEAN, defaultValue: true },
+  enTienda: { type: DataTypes.BOOLEAN, defaultValue: true },
 });
 
 const Cliente = definir('Cliente', 'clientes', {
@@ -334,6 +337,7 @@ const Pedido = definir('Pedido', 'pedidos', {
   estado: { type: DataTypes.STRING, defaultValue: 'pendiente' },
   clienteNombre: DataTypes.STRING,
   clienteTelefono: DataTypes.STRING,
+  clienteDni: DataTypes.STRING,
   clienteEmail: DataTypes.STRING,
   nota: DataTypes.STRING,
   subtotal: DataTypes.DECIMAL(12, 2),
@@ -342,6 +346,8 @@ const Pedido = definir('Pedido', 'pedidos', {
   medioPago: { type: DataTypes.STRING, defaultValue: 'manual' },
   pagoReferencia: DataTypes.STRING,
   pagoUrl: DataTypes.STRING,
+  aliasPago: DataTypes.STRING,
+  cuentaDestinoId: DataTypes.INTEGER,
   pagadoEn: DataTypes.DATE,
   venceEn: DataTypes.DATE,
   ventaId: DataTypes.INTEGER,

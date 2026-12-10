@@ -36,7 +36,7 @@ export default function Ficha() {
 
   const detalle = (v) => [v.valor1?.nombre, v.valor2?.nombre].filter(Boolean).join(' · ');
   const agregarAVenta = (v) => {
-    carrito.agregar({ varianteId: v.id, codigo: v.codigo, nombre: ficha.nombre, detalle: detalle(v), precio: ficha.precio, stock: v.stock, foto: ficha.fotos.find((f) => f.tipo !== 'video')?.url || null });
+    carrito.agregar({ varianteId: v.id, codigo: v.codigo, nombre: ficha.nombre, detalle: detalle(v), precio: ficha.precioVenta, stock: v.stock, foto: ficha.fotos.find((f) => f.tipo !== 'video')?.url || null });
     setVariante(null);
     avisar(`${v.codigo} agregado a la venta`);
   };
@@ -98,18 +98,19 @@ export default function Ficha() {
             </div>
             <h1 className="ficha-titulo">{ficha.nombre}</h1>
             <div className="ficha-precio">
-              <span className="precio-grande num">{plata(ficha.precio)}</span>
+              <span className="precio-grande num">{plata(ficha.precioVenta)}</span>
+              {ficha.precioOferta !== null && <span className="muy-tenue num" style={{ textDecoration: 'line-through' }}>{plata(ficha.precio)}</span>}
               <BadgeStock stock={ficha.stockTotal} />
             </div>
-            {ficha.costo > 0 && ficha.precio > 0 && (
+            {ficha.costo > 0 && ficha.precioVenta > 0 && (
               <p className="ficha-margen">
                 <span>
                   Costo <strong className="num">{plata(ficha.costo)}</strong>
                 </span>
                 <span>
-                  Ganás <strong className="num">{plata(ficha.precio - ficha.costo)}</strong> por prenda
+                  Ganás <strong className="num">{plata(ficha.precioVenta - ficha.costo)}</strong> por prenda
                 </span>
-                <span className="badge badge--ok num">{Math.round(((ficha.precio - ficha.costo) / ficha.precio) * 100)} %</span>
+                <span className="badge badge--ok num">{Math.round(((ficha.precioVenta - ficha.costo) / ficha.precioVenta) * 100)} %</span>
               </p>
             )}
             {ficha.ubicacion && (

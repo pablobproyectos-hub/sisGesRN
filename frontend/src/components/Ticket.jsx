@@ -55,7 +55,7 @@ export default function Ticket({ pedido, slug, alIr, grande = false }) {
         <p className={`ticket__estado ticket__estado--${pedido.estado}`}>{ESTADOS[pedido.estado] || pedido.estado}</p>
       </header>
       <hr className="ticket__linea" />
-      <p className="ticket__cliente">Para: <strong>{pedido.cliente.nombre}</strong></p>
+      <p className="ticket__cliente">Para: <strong>{pedido.cliente.nombre}</strong>{pedido.cliente.dni && ` · DNI ${pedido.cliente.dni}`}</p>
       <ul className="ticket__items">
         {pedido.items.map((i) => (
           <li key={i.codigo}>
@@ -74,7 +74,7 @@ export default function Ticket({ pedido, slug, alIr, grande = false }) {
       {pedido.recargo > 0 && <Punteado valor={plata(pedido.recargo)}>Recargo</Punteado>}
       <Punteado fuerte valor={plata(pedido.total)}>TOTAL</Punteado>
       <hr className="ticket__linea" />
-      <p className="ticket__pago">Pago: {pedido.medioPago === 'mercadopago' ? 'Mercado Pago' : 'a coordinar con el local'}</p>
+      <p className="ticket__pago">Pago: {pedido.medioPago === 'mercadopago' ? 'Mercado Pago' : pedido.medioPago === 'transferencia' ? `transferencia${pedido.aliasPago ? ` al alias ${pedido.aliasPago}` : ''}` : pedido.medioPago === 'local' ? 'en el local' : 'transferencia o en el local'}</p>
       {pedido.estado === 'pendiente' && pedido.venceEn && <p className="ticket__pago">Guardamos tus prendas hasta el {fechaHora(pedido.venceEn)}.</p>}
       <hr className="ticket__linea" />
       <div className="ticket__local">

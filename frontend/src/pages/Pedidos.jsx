@@ -17,7 +17,7 @@ function CobrarPedido({ pedido, onCerrar, onCobrar }) {
   const [medios, setMedios] = useState(null);
   const [cuentas, setCuentas] = useState([]);
   const [medioId, setMedioId] = useState(null);
-  const [cuentaId, setCuentaId] = useState(null);
+  const [cuentaId, setCuentaId] = useState(pedido.cuentaDestinoId || null); // la del alias que se le mostró
   const [guardando, setGuardando] = useState(false);
   const [parcial, setParcial] = useState(false); // paga una parte; el resto queda en cuenta corriente
   const [entrega, setEntrega] = useState('');
@@ -29,7 +29,8 @@ function CobrarPedido({ pedido, onCerrar, onCobrar }) {
       const ok = l.filter((m) => m.activo !== false && !m.esCuentaCorriente);
       setMedios(ok);
       setHayFiado(l.some((m) => m.activo !== false && m.esCuentaCorriente));
-      setMedioId((ok.find((m) => !m.esEfectivo) || ok[0] || {}).id ?? null);
+      const sugerido = pedido.medioPago === 'transferencia' && ok.find((m) => m.pideCuenta);
+      setMedioId((sugerido || ok.find((m) => !m.esEfectivo) || ok[0] || {}).id ?? null);
     }).catch(() => setMedios([]));
     api('/cuentas-destino').then((l) => setCuentas(l.filter((c) => c.activo !== false))).catch(() => {});
   }, []);
@@ -96,7 +97,7 @@ function CobrarPedido({ pedido, onCerrar, onCobrar }) {
         )}
         {parcial && entregaOk && resto > 0 && (
           <div style={{ marginTop: 14 }}>
-            <CuentaDelCliente cliente={cliente} onElegir={setCliente} resto={resto} sugerido={{ nombre: pedido.cliente.nombre, telefono: pedido.cliente.telefono }} />
+            <CuentaDelCliente cliente={cliente} onElegir={setCliente} resto={resto} sugerido={{ nombre: pedido.cliente.nombre, dni: pedido.cliente.dni || '', telefono: pedido.cliente.telefono }} />
           </div>
         )}
         <div className="confirma__botones">
@@ -153,12 +154,14 @@ export default function Pedidos() {
                 <strong className="num">N° {String(p.numero).padStart(5, '0')}</strong>
                 <span className="badge badge--pedido">{ESTADOS[p.estado]}</span>
               </header>
-              <p className="muy-tenue">{fechaHora(p.fecha)} · {p.cliente.nombre} · <a href={`https://wa.me/${p.cliente.telefono.replace(/\D/g, '')}`} target="_blank" rel="noreferrer">{p.cliente.telefono}</a></p>
+              <p className="muy-tenue">{fechaHora(p.fecha)} · {p.cliente.nombre}{p.cliente.dni && ` · DNI ${p.cliente.dni}`} · <a href={`https://wa.me/${p.cliente.telefono.replace(/\D/g, '')}`} target="_blank" rel="noreferrer">{p.cliente.telefono}</a></p>
               <ul className="pedido-fila__items">
                 {p.items.map((i) => (
                   <li key={i.codigo}><span>{i.cantidad} × {i.descripcion} <span className="muy-tenue">{[i.talle, i.color].filter(Boolean).join(' · ')}</span></span><span className="num">{plata(i.subtotal)}</span></li>
                 ))}
               </ul>
+              {p.medioPago === 'transferencia' && <p className="tenue">Paga por transferencia{p.aliasPago ? <> al alias <strong>{p.aliasPago}</strong></> : ': falta pasarle el alias'}</p>}
+              {p.medioPago === 'local' && <p className="tenue">Reservó: paga en el local</p>}
               {p.nota && <p className="tenue">“{p.nota}”</p>}
               {p.aCuenta > 0 && <p className="texto-alerta">Pagó una parte: quedó debiendo {plata(p.aCuenta)}.</p>}
               <div className="pedido-fila__pie">

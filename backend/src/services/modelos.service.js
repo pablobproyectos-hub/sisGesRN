@@ -16,6 +16,7 @@ const AppError = require('../utils/AppError');
 const { conComercio } = require('../utils/scopeComercio');
 const { armarCodigo, normalizarCodigo } = require('../utils/codigos');
 const almacenamiento = require('./almacenamiento');
+const { ofertaDe, precioVigente, esNuevo } = require('../utils/precios');
 const { aplicarMovimiento } = require('./stock.service');
 
 /**
@@ -41,6 +42,19 @@ function textoOpcional(valor, max) {
   if (valor === null) return null;
   const t = String(valor).trim();
   return t ? t.slice(0, max) : null;
+}
+
+const GENEROS = ['mujer', 'hombre', 'unisex'];
+function validarGenero(valor) {
+  if (!GENEROS.includes(valor)) throw AppError.badRequest('Elegí si es de mujer, de hombre o unisex');
+  return valor;
+}
+
+/** Precio de oportunidad: vacío la quita; si no, tiene que ser menor que el precio. */
+function validarOferta(valor, precio) {
+  const oferta = importe(valor, 'Precio de oportunidad', { nulo: true });
+  if (oferta !== null && oferta >= precio) throw AppError.badRequest('El precio de oportunidad tiene que ser menor que el precio de venta');
+  return oferta;
 }
 
 function primeraMayuscula(t) {
@@ -204,6 +218,8 @@ async function crear(comercioId, usuarioId, datos, { puedeVerCostos = true } = {
         nombre: nombreManual || armarNombre(ctx, tipo, opcionIds),
         nombreAuto: !nombreManual,
         precio: importe(datos.precio, 'Precio'),
+        precioOferta: validarOferta(datos.precioOferta, importe(datos.precio, 'Precio')),
+        genero: datos.genero === undefined ? 'mujer' : validarGenero(datos.genero),
         costo: puedeVerCostos ? importe(datos.costo, 'Costo', { nulo: true }) : null,
         ubicacion: textoOpcional(datos.ubicacion, 80),
         notas: textoOpcional(datos.notas, 2000),
@@ -240,6 +256,16 @@ async function editar(comercioId, modeloId, datos, permisos, usuarioId = null) {
         );
       }
     }
+    if (datos.precioOferta !== undefined) {
+      const precio = campos.precio ?? Number(modelo.precio);
+      const nueva = importe(datos.precioOferta, 'Precio de oportunidad', { nulo: true });
+      const actual = modelo.precioOferta === null ? null : Number(modelo.precioOferta);
+      if (nueva !== actual) {
+        if (!permisos.includes('cambiar_precios')) throw AppError.forbidden('No tenés permiso para cambiar precios');
+        campos.precioOferta = validarOferta(nueva, precio);
+      }
+    }
+    if (datos.genero !== undefined) campos.genero = validarGenero(datos.genero);
     if (datos.costo !== undefined) {
       if (!permisos.includes('ver_costos')) throw AppError.forbidden('No tenés permiso para cambiar costos');
       campos.costo = importe(datos.costo, 'Costo', { nulo: true });
@@ -314,6 +340,7 @@ async function duplicar(comercioId, usuarioId, modeloId) {
         nombre: original.nombre,
         nombreAuto: original.nombreAuto,
         precio: original.precio,
+        genero: original.genero,
         costo: original.costo,
         ubicacion: original.ubicacion,
         notas: original.notas,
@@ -426,6 +453,10 @@ async function ficha(comercioId, modeloId, { puedeVerCostos }) {
     nombreAuto: modelo.nombreAuto,
     tipo: modelo.tipo,
     precio: Number(modelo.precio),
+    precioOferta: ofertaDe(modelo),
+    precioVenta: precioVigente(modelo),
+    genero: modelo.genero,
+    nuevo: esNuevo(modelo.createdAt),
     ...(puedeVerCostos ? { costo: modelo.costo === null ? null : Number(modelo.costo) } : {}),
     ubicacion: modelo.ubicacion,
     notas: modelo.notas,

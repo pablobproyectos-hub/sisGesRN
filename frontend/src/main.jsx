@@ -12,6 +12,7 @@ import '@fontsource/ibm-plex-mono/400.css';
 import '@fontsource/ibm-plex-mono/500.css';
 import './estilos.css';
 import './tienda.css';
+import './tienda-zara.css';
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

@@ -72,7 +72,7 @@ async function cuentas(comercioId, { soloActivas = false } = {}) {
     where: conComercio(comercioId, soloActivas ? { activo: true } : {}),
     order: [['orden', 'ASC'], ['id', 'ASC']],
   });
-  return filas.map((c) => ({ id: c.id, nombre: c.nombre, detalle: c.detalle, activo: c.activo }));
+  return filas.map((c) => ({ id: c.id, nombre: c.nombre, detalle: c.detalle, activo: c.activo, enTienda: c.enTienda }));
 }
 
 async function guardarCuenta(comercioId, id, datos = {}) {
@@ -83,6 +83,7 @@ async function guardarCuenta(comercioId, id, datos = {}) {
   }
   if (datos.detalle !== undefined) campos.detalle = texto(datos.detalle, 120);
   if (datos.activo !== undefined) campos.activo = Boolean(datos.activo);
+  if (datos.enTienda !== undefined) campos.enTienda = Boolean(datos.enTienda);
   if (id) {
     const cuenta = await CuentaDestino.findOne({ where: conComercio(comercioId, { id }) });
     if (!cuenta) throw AppError.notFound('Cuenta no encontrada');

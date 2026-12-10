@@ -192,7 +192,7 @@ export default function Vender() {
                       <span className="codigo">{m.codigoBase}</span> · {m.stockTotal} en stock
                     </div>
                   </div>
-                  <span className="num">{plata(m.precio)}</span>
+                  <span className="num">{plata(m.precioVenta)}</span>
                 </button>
               </li>
             ))}
@@ -369,7 +369,7 @@ export default function Vender() {
                       <span className="codigo">{m.codigoBase}</span> · {m.stockTotal} en stock
                     </div>
                   </div>
-                  <span className="num">{plata(m.precio)}</span>
+                  <span className="num">{plata(m.precioVenta)}</span>
                 </button>
               </li>
             ))}
@@ -460,7 +460,7 @@ function ElegirVariante({ modeloId, onCerrar, onElegir }) {
             <div>
               <div className="codigo tenue">{ficha.codigoBase}</div>
               <div className="num" style={{ fontSize: '1.3rem', fontWeight: 700 }}>
-                {plata(ficha.precio)}
+                {plata(ficha.precioVenta)}
               </div>
             </div>
           </div>
@@ -471,7 +471,7 @@ function ElegirVariante({ modeloId, onCerrar, onElegir }) {
             variantes={ficha.variantes}
             onTocar={(v) =>
               v.stock > 0 &&
-              onElegir({ varianteId: v.id, codigo: v.codigo, nombre: ficha.nombre, detalle: detalle(v), precio: ficha.precio, stock: v.stock, foto: ficha.fotos[0]?.url || null })
+              onElegir({ varianteId: v.id, codigo: v.codigo, nombre: ficha.nombre, detalle: detalle(v), precio: ficha.precioVenta, stock: v.stock, foto: ficha.fotos[0]?.url || null })
             }
           />
         </>

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useParams } from '../lib/ruta';
 import { api } from '../lib/api';
-import { plata } from '../lib/formato';
+import Tarjeta, { Precio } from '../components/tienda/Tarjeta';
 import { useBolsa, useFavoritos } from '../lib/bolsa';
 import { EstadoVacio } from '../components/Comunes';
 import { IconoAtras, IconoBuscar } from '../components/Iconos';
@@ -192,14 +192,14 @@ export default function ProductoTienda() {
             <div className="ficha-t">
               <Galeria medios={medios} alt={p.nombre} clave={`${p.codigo}-${color || ''}`} />
               <div className="ficha-t__info">
-                <p className="rotulo ficha-t__tipo">{p.tipo || 'Rosa Negra'}</p>
+                <p className="ficha-t__tipo">{p.nuevo ? 'Nuevo' : p.tipo || 'Rosa Negra'}</p>
                 <div className="ficha-t__titulo">
                   <h1 className="ficha-t__nombre">{p.nombre}</h1>
                   <button type="button" className={`fav${esFav ? ' fav--si' : ''}`} onClick={() => alternarFav(p.codigo)} aria-pressed={esFav} aria-label={esFav ? 'Quitar de favoritos' : 'Guardar en favoritos'}>
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-8-4.9-8-11A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.5c0 6.1-8 11-8 11Z" /></svg>
                   </button>
                 </div>
-                <div className="ficha-t__precio num">{plata(p.precio)}</div>
+                <div className="ficha-t__precio"><Precio precio={p.precio} antes={p.precioAntes} /></div>
                 {p.caracteristicas.length > 0 && <p className="ficha-t__desc">{p.caracteristicas.map((x) => x.opcion).join(' · ')}</p>}
 
                 {!p.hayStock && <div className="aviso aviso--info">Por ahora no hay stock de este producto.</div>}
@@ -233,7 +233,7 @@ export default function ProductoTienda() {
 
                 <p className="ficha-t__aviso" role="status" aria-live="polite">{aviso}</p>
                 <button ref={botonRef} type="button" className="btn btn--primario btn--ancho btn--grande" onClick={agregar} disabled={!p.hayStock}>
-                  Agregar al carrito
+                  Añadir
                 </button>
                 {c?.whatsapp && (
                   <a className="ficha-t__consulta" href={linkWhatsapp(c.whatsapp, mensaje)} target="_blank" rel="noreferrer">
@@ -246,17 +246,9 @@ export default function ProductoTienda() {
 
             {relacionados.length > 0 && (
               <section className="relacionados">
-                <h2>También te puede <em>gustar</em></h2>
-                <div className="grilla-productos">
-                  {relacionados.map((m) => (
-                    <Link key={m.numero} className="producto" to={`/p/${m.codigo}`}>
-                      <div className="producto__foto">{m.foto && <img src={m.foto} alt="" loading="lazy" />}</div>
-                      <div className="producto__cuerpo">
-                        <span className="producto__nombre">{m.nombre}</span>
-                        <span className="producto__precio num">{plata(m.precio)}</span>
-                      </div>
-                    </Link>
-                  ))}
+                <h2>También te puede gustar</h2>
+                <div className="z-grilla z-grilla--2">
+                  {relacionados.map((m, i) => <Tarjeta key={m.numero} m={m} i={i} />)}
                 </div>
               </section>
             )}

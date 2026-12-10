@@ -168,7 +168,7 @@ export default function Comercio() {
             </button>
           </div>
           <p className="muy-tenue" style={{ margin: '0 2px 12px' }}>
-            Donde te pueden transferir (Mercado Pago, bancos, Cuenta DNI…). Al cobrar se elige a cuál llegó y en la caja ves cuánto entró en cada una.
+            Donde te pueden transferir (Mercado Pago, bancos, Cuenta DNI…). Al cobrar se elige a cuál llegó y en la caja ves cuánto entró en cada una. Los alias de las cuentas marcadas para la tienda online se van turnando entre los clientes.
           </p>
           {cuentas.length === 0 ? (
             <EstadoVacio icono={<IconoMas />} titulo="Todavía no cargaste ninguna">Tocá “Nueva” para agregar la primera.</EstadoVacio>
@@ -179,7 +179,7 @@ export default function Comercio() {
                   <button type="button" className="fila-config__cuerpo" onClick={() => setHoja({ clase: 'cuenta', id: c.id })}>
                     <span className="fila-config__texto">
                       <strong>{c.nombre}</strong>
-                      <small>{c.detalle || 'Sin alias ni CBU'}</small>
+                      <small>{c.detalle || 'Sin alias ni CBU'}{tienda && c.detalle && c.enTienda && ' · se muestra en la tienda'}</small>
                     </span>
                   </button>
                   <label className="interruptor interruptor--solo" aria-label={`Usar ${c.nombre}`}>
@@ -296,6 +296,7 @@ function HojaCuenta({ cuenta, onGuardar, onCerrar }) {
   const nuevo = !cuenta;
   const [nombre, setNombre] = useState(cuenta?.nombre || '');
   const [detalle, setDetalle] = useState(cuenta?.detalle || '');
+  const [enTienda, setEnTienda] = useState(cuenta?.enTienda ?? true);
   const [guardando, setGuardando] = useState(false);
   return (
     <Hoja titulo={nuevo ? 'Nueva cuenta' : cuenta.nombre} onCerrar={onCerrar}>
@@ -303,7 +304,7 @@ function HojaCuenta({ cuenta, onGuardar, onCerrar }) {
         onSubmit={async (e) => {
           e.preventDefault();
           setGuardando(true);
-          const ok = await onGuardar({ nombre: nombre.trim(), detalle: detalle.trim() });
+          const ok = await onGuardar({ nombre: nombre.trim(), detalle: detalle.trim(), enTienda });
           setGuardando(false);
           if (ok) onCerrar();
         }}
@@ -316,6 +317,12 @@ function HojaCuenta({ cuenta, onGuardar, onCerrar }) {
           <span>Alias o CBU (opcional)</span>
           <input className="input" value={detalle} onChange={(e) => setDetalle(e.target.value)} maxLength={120} />
         </label>
+        <div className="grupo-interruptores">
+          <label className="interruptor interruptor--fila">
+            <span>Mostrar este alias en la tienda online</span>
+            <input type="checkbox" checked={enTienda} onChange={(e) => setEnTienda(e.target.checked)} />
+          </label>
+        </div>
         <button type="submit" className="btn btn--primario btn--ancho" disabled={guardando || !nombre.trim()}>
           {guardando ? 'Guardando…' : nuevo ? 'Agregar cuenta' : 'Guardar'}
         </button>

@@ -280,7 +280,7 @@ export default function Productos() {
                 </div>
                 <div className="producto__cuerpo">
                   <span className="producto__nombre">{m.nombre}</span>
-                  <span className="producto__precio num">{plata(m.precio)}</span>
+                  <span className="producto__precio num">{plata(m.precioVenta)}</span>
                   <span className="producto__meta">
                     <span className="num">{textoStock(m)}</span>
                     {m.ubicacion && (

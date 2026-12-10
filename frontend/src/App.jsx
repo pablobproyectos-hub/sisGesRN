@@ -26,7 +26,6 @@ import ProductoTienda from './pages/ProductoTienda';
 import { Carrito, Pedido, PedidoTicket } from './pages/TiendaCompra';
 import Pedidos from './pages/Pedidos';
 import { RosasVoladoras } from './components/Rosa';
-import { FiltroRasgon, Intro, TransicionRuta } from './components/Entradas';
 
 // Trae la librería de gráficos: se descarga recién al abrir la pantalla.
 const Estadisticas = lazy(() => import('./pages/Estadisticas'));
@@ -68,9 +67,6 @@ function LinkViejo({ base }) {
 export default function App() {
   return (
     <>
-    <FiltroRasgon />
-    <Intro />
-    <TransicionRuta />
     <RosasVoladoras />
     <Routes>
       {/* Tienda pública: la raíz del sitio */}

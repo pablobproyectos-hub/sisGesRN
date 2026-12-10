@@ -9,11 +9,11 @@ import { useSesion } from './sesion';
 export function usePedidosPorAtender() {
   const { sesion, puede } = useSesion();
   const activo = Boolean(sesion?.funcionalidades.tienda_online && puede('vender'));
-  const [r, setR] = useState({ pendientes: 0, porEntregar: 0 });
+  const [r, setR] = useState({ pendientes: 0, porEntregar: 0, listo: false });
   useEffect(() => {
     if (!activo) return undefined;
     let vivo = true;
-    const leer = () => document.visibilityState === 'visible' && api('/pedidos/resumen').then((x) => vivo && setR(x)).catch(() => {});
+    const leer = () => document.visibilityState === 'visible' && api('/pedidos/resumen').then((x) => vivo && setR({ ...x, listo: true })).catch(() => {});
     leer();
     // Al marcar un pedido como pagado, entregado o cancelado se actualiza el numerito al instante.
     window.addEventListener('rn-pedidos-cambiaron', leer);
