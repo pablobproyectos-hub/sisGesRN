@@ -26,7 +26,7 @@ async function crearComercioDePrueba(slug = 'local-prueba') {
     rubro: 'ropa',
     atributo1Nombre: 'Talle',
     atributo2Nombre: 'Color',
-    admin: { nombre: 'Dueña', email: `admin@${slug}.test`, password: PASSWORD },
+    admin: { nombre: 'Dueña', usuario: `admin-${slug}`, password: PASSWORD },
   });
   const c = comercio.id;
   const remera = await TipoProducto.create({ comercioId: c, nombre: 'Remera' });
@@ -49,7 +49,7 @@ async function crearComercioDePrueba(slug = 'local-prueba') {
   const negro = await val(2, 'Negro', 'N', 0);
   const blanco = await val(2, 'Blanco', 'B', 1);
 
-  const login = await request(app).post(`/api/c/${slug}/auth/login`).send({ email: `admin@${slug}.test`, password: PASSWORD });
+  const login = await request(app).post(`/api/c/${slug}/auth/login`).send({ usuario: `admin-${slug}`, password: PASSWORD });
   return {
     comercio,
     usuario,
@@ -64,9 +64,9 @@ async function crearComercioDePrueba(slug = 'local-prueba') {
 /** Crea un usuario con un rol limitado (para probar permisos). */
 async function crearUsuarioConPermisos(datos, permisos, slug) {
   const rol = await Rol.create({ comercioId: datos.comercio.id, nombre: `Rol ${permisos.join(',')}`, esAdmin: false, permisos });
-  const email = `vendedor${rol.id}@${slug}.test`;
-  await Usuario.create({ comercioId: datos.comercio.id, rolId: rol.id, nombre: 'Vendedor', email, passwordHash: await hashPassword(PASSWORD) });
-  const login = await request(app).post(`/api/c/${slug}/auth/login`).send({ email, password: PASSWORD });
+  const usuario = `vendedor${rol.id}`;
+  await Usuario.create({ comercioId: datos.comercio.id, rolId: rol.id, nombre: 'Vendedor', usuario, passwordHash: await hashPassword(PASSWORD) });
+  const login = await request(app).post(`/api/c/${slug}/auth/login`).send({ usuario, password: PASSWORD });
   return login.body.token;
 }
 

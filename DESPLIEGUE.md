@@ -65,7 +65,7 @@ $env:DB_HOST="<host de Neon>"
 $env:DB_NAME="<base>"
 $env:DB_USER="<usuario>"
 $env:DB_PASSWORD="<contraseña>"
-npm run crear-comercio -- "Rosa Negra" rosa-negra email@dueña.com "contraseña-larga" Talle Color
+npm run crear-comercio -- "Rosa Negra" rosa-negra duena "contraseña-larga" Talle Color
 ```
 Cerrar la ventana de PowerShell después, para que las variables no queden.
 
@@ -75,7 +75,7 @@ Entrar a `https://<tu-app>.onrender.com/panel` (el panel) y a `https://<tu-app>.
 
 Si ella pierde la contraseña y no hay otro administrador que se la cambie desde el panel (Usuarios), se resetea desde tu PC con las mismas variables del paso 4:
 ```powershell
-npm run resetear-clave -- email@dueña.com "nueva-contraseña-larga"
+npm run resetear-clave -- duena "nueva-contraseña-larga"
 ```
 
 ## 5. Direcciones

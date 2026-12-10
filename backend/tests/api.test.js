@@ -41,13 +41,13 @@ describe('login y sesión', () => {
   });
 
   test('contraseña incorrecta: 401', async () => {
-    const res = await request(app).post('/api/c/local-a/auth/login').send({ email: 'admin@local-a.test', password: 'mala-clave-1' });
+    const res = await request(app).post('/api/c/local-a/auth/login').send({ usuario: 'admin-local-a', password: 'mala-clave-1' });
     expect(res.status).toBe(401);
     expect(res.body.error.codigo).toBe('CREDENCIALES_INVALIDAS');
   });
 
   test('el usuario de un comercio no entra por el link de otro', async () => {
-    const res = await request(app).post('/api/c/local-b/auth/login').send({ email: 'admin@local-a.test', password: PASSWORD });
+    const res = await request(app).post('/api/c/local-b/auth/login').send({ usuario: 'admin-local-a', password: PASSWORD });
     expect(res.status).toBe(401);
   });
 
@@ -56,7 +56,7 @@ describe('login y sesión', () => {
   });
 
   test('se puede tener varias sesiones abiertas a la vez', async () => {
-    const otra = await request(app).post('/api/c/local-a/auth/login').send({ email: 'admin@local-a.test', password: PASSWORD });
+    const otra = await request(app).post('/api/c/local-a/auth/login').send({ usuario: 'admin-local-a', password: PASSWORD });
     expect((await request(app).get('/api/sesion').set(auth(otra.body.token))).status).toBe(200);
     expect((await request(app).get('/api/sesion').set(auth(A.token))).status).toBe(200);
   });

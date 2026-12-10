@@ -35,8 +35,8 @@ export function ProveedorSesion({ children }) {
   const valor = useMemo(
     () => ({
       ...estado,
-      async ingresar(slug, email, password) {
-        const { token } = await api(`/c/${slug}/auth/login`, { metodo: 'POST', datos: { email, password } });
+      async ingresar(slug, usuario, password) {
+        const { token } = await api(`/c/${slug}/auth/login`, { metodo: 'POST', datos: { usuario, password } });
         almacen.guardar(token, slug);
         setEstado((e) => ({ ...e, cargando: true }));
         await cargar();

@@ -36,7 +36,7 @@ frontend/   App web instalable (React + Vite), pensada primero para celular
 - Datos del local y medios de pago; tienda pública en la raíz del sitio (`/`); el panel está en `/panel`.
 - Configuración de tipos, características, talles y colores.
 
-- Usuarios y permisos (Más → Usuarios y permisos): alta de personas con email y
+- Usuarios y permisos (Más → Usuarios y permisos): alta de personas con usuario y
   contraseña, roles con permisos a elección y tope de descuento, baja que corta la
   sesión al instante. Siempre queda al menos un administrador activo.
 
@@ -62,7 +62,7 @@ Requisitos: Node 20+ y PostgreSQL.
    cd backend && npm run dev      # API en http://localhost:3000
    cd frontend && npm run dev     # App en http://localhost:5173
    ```
-5. Entrar a `http://localhost:5173/panel` (con `VITE_COMERCIO_SLUG=local-demo` en `frontend/.env.local`). El usuario y la contraseña de
+5. Entrar a `http://localhost:5173/panel` (con `VITE_COMERCIO_SLUG=local-demo` en `frontend/.env.local`). Los usuarios y las contraseñas de
    la demo están en `backend/src/scripts/cargarDemo.js`.
 
 **Desde el celular** (mismo wifi): abrir `http://<IP-de-la-PC>:5173/panel`.
@@ -76,9 +76,9 @@ cámara común del celular abre el QR de la etiqueta y lleva a la ficha.
 ```bash
 npm test                    # tests (usan la base sisges_test, que se vacía)
 npm run migracion:estado    # migraciones aplicadas / pendientes
-npm run crear-comercio -- "Nombre" slug email "contraseña" Talle Color
+npm run crear-comercio -- "Nombre" slug usuario "contraseña" Talle Color
 npm run build:frontend      # compila el frontend dentro de backend/public
-npm run resetear-clave -- email "nueva contraseña"   # si se pierde la clave
+npm run resetear-clave -- usuario "nueva contraseña"   # si se pierde la clave
 ```
 
 

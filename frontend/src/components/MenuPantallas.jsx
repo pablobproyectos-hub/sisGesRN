@@ -55,7 +55,7 @@ export default function MenuPantallas({ onCerrar }) {
       titulo: 'Atajos',
       opciones: [
         puede('vender') && { a: `${base}/vender`, icono: <IconoCarrito />, texto: 'Vender', ayuda: 'Armar una venta y cobrar' },
-        { a: `${base}/nuevo`, icono: <IconoMas />, texto: 'Cargar un producto', ayuda: 'Fotos, precio y cantidades' },
+        puede('editar_productos') && puede('ajustar_stock') && { a: `${base}/nuevo`, icono: <IconoMas />, texto: 'Cargar un producto', ayuda: 'Fotos, precio y cantidades' },
         { a: `${base}/etiquetas`, icono: <IconoEtiqueta />, texto: 'Etiquetas', ayuda: 'Imprimir etiquetas con QR' },
         puede('ver_estadisticas') && { a: `${base}/estadisticas`, icono: <IconoGrafico />, texto: 'Estadísticas', ayuda: 'Ventas, ganancia y cierres' },
       ],

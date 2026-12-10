@@ -43,7 +43,7 @@ const Usuario = definir('Usuario', 'usuarios', {
   comercioId: DataTypes.UUID,
   rolId: DataTypes.INTEGER,
   nombre: DataTypes.STRING,
-  email: DataTypes.STRING,
+  usuario: DataTypes.STRING,
   passwordHash: DataTypes.STRING,
   activo: { type: DataTypes.BOOLEAN, defaultValue: true },
   ultimoLogin: DataTypes.DATE,

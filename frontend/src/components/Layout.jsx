@@ -82,7 +82,7 @@ export default function Layout() {
   const items = [
     { a: base, texto: 'Productos', icono: <IconoPercha />, exacto: true },
     ...(puede('vender') ? [{ a: `${base}/vender`, texto: 'Vender', icono: <IconoCarrito />, globo: cantidadTotal, medio: true }] : []),
-    { a: `${base}/nuevo`, texto: 'Cargar', icono: <IconoMas />, escritorio: true },
+    ...(puede('editar_productos') && puede('ajustar_stock') ? [{ a: `${base}/nuevo`, texto: 'Cargar', icono: <IconoMas />, escritorio: true }] : []),
     { a: `${base}/etiquetas`, texto: 'Etiquetas', icono: <IconoEtiqueta />, escritorio: true },
     ...(pedidos.activo ? [{ a: `${base}/pedidos`, texto: 'Pedidos', icono: <IconoCaja />, globo: pedidos.total }] : []),
     ...(puede('cuentas_corrientes') ? [{ a: `${base}/clientes`, texto: 'Clientes', icono: <IconoClientes /> }] : []),

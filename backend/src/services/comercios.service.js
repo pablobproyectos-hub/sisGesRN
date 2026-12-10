@@ -2,6 +2,7 @@ const { sequelize, Comercio, Rol, Usuario, MedioPago } = require('../models');
 const { MEDIOS_INICIALES } = require('../db/migraciones/0002-pagos-caja-compras-cierres');
 const AppError = require('../utils/AppError');
 const { hashPassword } = require('./auth.service');
+const { normalizarUsuario, USUARIO_VALIDO } = require('../utils/usuario');
 
 /**
  * Crea un comercio con su rol Administrador y su primer usuario. Lo usan
@@ -11,12 +12,16 @@ async function crearComercio({ nombre, slug, rubro, atributo1Nombre = null, atri
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug || '')) {
     throw AppError.badRequest('El slug solo puede tener minúsculas, números y guiones');
   }
+  const usuarioAdmin = normalizarUsuario(admin.usuario);
+  if (!USUARIO_VALIDO.test(usuarioAdmin)) {
+    throw AppError.badRequest('El usuario va de 3 a 30 letras o números, sin espacios');
+  }
   const passwordHash = await hashPassword(admin.password);
   return sequelize.transaction(async (transaction) => {
     const comercio = await Comercio.create({ nombre, slug, rubro, atributo1Nombre, atributo2Nombre }, { transaction });
     const rol = await Rol.create({ comercioId: comercio.id, nombre: 'Administrador', esAdmin: true, permisos: [] }, { transaction });
     const usuario = await Usuario.create(
-      { comercioId: comercio.id, rolId: rol.id, nombre: admin.nombre, email: admin.email.trim().toLowerCase(), passwordHash },
+      { comercioId: comercio.id, rolId: rol.id, nombre: admin.nombre, usuario: usuarioAdmin, passwordHash },
       { transaction }
     );
     await MedioPago.bulkCreate(

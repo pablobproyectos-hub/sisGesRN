@@ -158,13 +158,15 @@ export default function Productos() {
         {!buscando && <AvisoPedidos slug={slug} />}
         {!buscando && <ResumenHoy slug={slug} />}
         {!buscando && (
-          <div className="accesos" style={{ marginTop: 10 }}>
+          <div className={`accesos${puede('editar_productos') && puede('ajustar_stock') ? '' : ' accesos--2'}`} style={{ marginTop: 10 }}>
             <Link className="acceso acceso--principal" to={`/panel/vender`}>
               <span className="acceso__icono"><IconoCarrito /></span> Vender
             </Link>
-            <Link className="acceso" to={`/panel/nuevo`}>
-              <span className="acceso__icono"><IconoMas /></span> Cargar producto
-            </Link>
+            {puede('editar_productos') && puede('ajustar_stock') && (
+              <Link className="acceso" to={`/panel/nuevo`}>
+                <span className="acceso__icono"><IconoMas /></span> Cargar producto
+              </Link>
+            )}
             <Link className="acceso" to={`/panel/etiquetas`}>
               <span className="acceso__icono"><IconoEtiqueta /></span> Etiquetas
             </Link>

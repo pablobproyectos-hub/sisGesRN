@@ -382,14 +382,10 @@ button.celda:active:not(.celda--cero) { scale: 0.94; background: var(--acento-fo
 .escaner__marco { position: absolute; inset: 18%; border: 3px solid rgba(255, 255, 255, 0.85); border-radius: 2px; }
 
 /* ===== Login ============================================================= */
-.login { min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 24px 16px; }
-.login__caja { width: 100%; max-width: 400px; padding: 28px 22px; box-shadow: var(--sombra); }
-.login { background: radial-gradient(circle at 20% 0%, #ececec 0, transparent 55%), var(--fondo); }
 .campo-clave { position: relative; }
 .campo-clave .input { padding-right: 76px; }
 .campo-clave__ver { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: transparent; color: var(--tinta-2); font-weight: 600; font-size: 0.85rem; padding: 8px 10px; border-radius: 2px; }
 .campo-clave__ver:hover { background: var(--superficie-2); }
-.login__marca { width: 56px; height: 56px; margin-bottom: 18px; }
 
 /* ===== Configuración ====================================================== */
 .config-item { padding: 14px 0; border-bottom: 1px solid var(--borde); }
@@ -761,10 +757,6 @@ button.ayuda-qr:active { scale: 0.98; }
 .a4 { border-radius: 30px; }
 
 /* Ingreso */
-.login { background: radial-gradient(90% 60% at 15% 0%, rgba(0, 0, 0, 0.22), transparent 60%), radial-gradient(70% 50% at 100% 100%, rgba(0, 0, 0, 0.08), transparent 60%), var(--fondo); }
-.login__caja { border-radius: 2px; padding: 32px 24px 28px; box-shadow: var(--sombra-3); }
-.login__marca { width: 60px; height: 60px; border-radius: 2px; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25); margin-bottom: 22px; }
-.login__caja h1 { font-size: 1.7rem; font-weight: 750; letter-spacing: -0.03em; }
 .campo-clave__ver { color: var(--acento-oscuro); }
 
 /* Tienda pública */
@@ -1105,9 +1097,30 @@ h1 em, h2 em, .cursiva { font-style: italic; font-weight: 500; font-family: var(
 .paso--lleno { background: var(--tinta); }
 .paso--lleno button, .paso--lleno input { color: #fff; }
 
-/* Login: pantalla negra con el logo; tarjeta suave. */
-.login { background: radial-gradient(90% 60% at 50% 0%, #2a2a2a, #0a0a0a 70%); color: #fff; }
-.login__caja { background: #fff; color: var(--tinta); border-radius: 28px; box-shadow: 0 30px 60px rgba(0, 0, 0, 0.5); }
+/* Login: negro pleno, el logo suelto y campos de una sola línea. */
+.login { min-height: 100dvh; display: grid; place-items: center; padding: 32px 28px; background: #0a0a0a; color: #fff; color-scheme: dark; }
+.login__caja { width: 100%; max-width: 320px; display: flex; flex-direction: column; animation: login-entra 0.6s var(--ease) both; }
+.login__caja .login__marca { width: 128px; height: 128px; margin: 0 auto 24px; }
+.login__caja h1 { margin: 0 0 44px; text-align: center; font-size: 1.5rem; text-transform: uppercase; letter-spacing: 0.2em; text-indent: 0.2em; min-height: 1.45em; }
+.login__campo { position: relative; display: block; margin-bottom: 24px; }
+.login__campo > span { display: block; font-size: 0.68rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.18em; color: #a3a3a3; }
+.login__campo input { width: 100%; height: 44px; padding: 0; border: 0; border-bottom: 1px solid #4a4a4a; border-radius: 0; background: transparent; color: #fff; font: inherit; outline: none; caret-color: #fff; transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease); }
+.login__campo input:focus { border-bottom-color: #fff; box-shadow: 0 1px 0 #fff; }
+.login__campo input:autofill { -webkit-text-fill-color: #fff; -webkit-box-shadow: 0 0 0 100px #0a0a0a inset; }
+.login__campo input[autocomplete='current-password'] { padding-right: 76px; }
+.login__ver { position: absolute; right: 0; bottom: 0; height: 44px; border: 0; background: transparent; color: #a3a3a3; font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+.login__campo .login__ver { padding: 0 0 0 12px; }
+.login__ver:hover { color: #fff; }
+.login .aviso { margin: 0 0 16px; background: transparent; color: #fff; border: 1px solid #fff; border-radius: 2px; }
+.login__entrar { min-height: 52px; margin-top: 12px; border: 0; border-radius: 2px; background: #fff; color: #0a0a0a; font: inherit; font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.2em; cursor: pointer; transition: background-color 0.15s var(--ease), scale 0.14s var(--ease); }
+.login__entrar:hover:not([disabled]) { background: #e4e4e4; }
+.login__entrar:active:not([disabled]) { scale: 0.98; }
+.login__entrar[disabled] { opacity: 0.6; cursor: default; }
+.login__catalogo { align-self: center; margin-top: 28px; padding: 8px; color: #a3a3a3; font-size: 0.8rem; text-underline-offset: 4px; }
+.login__catalogo:hover { color: #fff; }
+.login :is(button, a):focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+@keyframes login-entra { from { opacity: 0; translate: 0 8px; } }
+@media (prefers-reduced-motion: reduce) { .login__caja { animation: none; } }
 
 /* Logo: componente <Logo> y pie de marca. */
 .logo { display: block; }
@@ -1121,7 +1134,6 @@ h1 em, h2 em, .cursiva { font-style: italic; font-weight: 500; font-family: var(
 }
 .etq { position: relative; }
 .etq__logo { position: absolute; right: calc(1.2mm * var(--escala)); bottom: calc(1.2mm * var(--escala)); width: calc(5.5mm * var(--escala)); height: auto; }
-.login__marca { display: block; }
 
 /* Gráficos sin color: tramas (iguales a las de <Patrones/> en Estadisticas). */
 [data-patron='0'] { background: #0a0a0a; }

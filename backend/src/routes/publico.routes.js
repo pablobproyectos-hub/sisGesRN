@@ -37,8 +37,8 @@ router.post(
   '/auth/login',
   limiteLogin,
   asyncHandler(async (req, res) => {
-    const { email, password } = req.body || {};
-    res.json(await authService.login(req.comercio, email, password));
+    const { usuario, password } = req.body || {};
+    res.json(await authService.login(req.comercio, usuario, password));
   })
 );
 

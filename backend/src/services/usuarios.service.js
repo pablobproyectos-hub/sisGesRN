@@ -4,6 +4,7 @@ const { Usuario, Rol } = require('../models');
 const { conComercio } = require('../utils/scopeComercio');
 const { PERMISOS, CLAVES_PERMISOS, esPermisoConocido } = require('../config/permisos');
 const { hashPassword } = require('./auth.service');
+const { normalizarUsuario, USUARIO_VALIDO } = require('../utils/usuario');
 
 /**
  * Usuarios y roles de un comercio. Reglas que protegen al negocio:
@@ -14,12 +15,12 @@ const { hashPassword } = require('./auth.service');
  * Dar de baja a alguien corta sus sesiones abiertas (lo revisa `autenticar`).
  */
 const limpiar = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const USUARIO_MAL = 'El usuario va de 3 a 30 letras o números, sin espacios (se pueden usar . _ -)';
 
 const filaUsuario = (u) => ({
   id: u.id,
   nombre: u.nombre,
-  email: u.email,
+  usuario: u.usuario,
   activo: u.activo,
   ultimoLogin: u.ultimoLogin || null,
   rol: u.rol ? { id: u.rol.id, nombre: u.rol.nombre, esAdmin: Boolean(u.rol.esAdmin) } : null,
@@ -38,7 +39,7 @@ async function listar(comercioId) {
   const lista = await Usuario.findAll({
     where: conComercio(comercioId),
     include: [{ model: Rol, as: 'rol' }],
-    attributes: ['id', 'nombre', 'email', 'activo', 'ultimoLogin', 'rolId'],
+    attributes: ['id', 'nombre', 'usuario', 'activo', 'ultimoLogin', 'rolId'],
     order: [['activo', 'DESC'], ['nombre', 'ASC']],
   });
   return lista.map(filaUsuario);
@@ -72,15 +73,15 @@ async function otrosAdminsActivos(comercioId, excepto) {
 
 async function crear(comercioId, datos) {
   const nombre = limpiar(datos.nombre, 80);
-  const email = limpiar(datos.email, 120).toLowerCase();
+  const usuario = normalizarUsuario(datos.usuario);
   if (!nombre) throw AppError.badRequest('Poné el nombre');
-  if (!EMAIL.test(email)) throw AppError.badRequest('El email no es válido');
+  if (!USUARIO_VALIDO.test(usuario)) throw AppError.badRequest(USUARIO_MAL);
   const rol = await rolDelComercio(comercioId, Number(datos.rolId));
   const passwordHash = await hashPassword(datos.password);
-  if (await Usuario.findOne({ where: conComercio(comercioId, { email }), attributes: ['id'] })) {
-    throw AppError.conflict('Ya hay una persona con ese email', 'EMAIL_REPETIDO');
+  if (await Usuario.findOne({ where: conComercio(comercioId, { usuario }), attributes: ['id'] })) {
+    throw AppError.conflict('Ese nombre de usuario ya está en uso', 'USUARIO_REPETIDO');
   }
-  const u = await Usuario.create({ comercioId, rolId: rol.id, nombre, email, passwordHash });
+  const u = await Usuario.create({ comercioId, rolId: rol.id, nombre, usuario, passwordHash });
   u.rol = rol;
   return filaUsuario(u);
 }
@@ -93,13 +94,13 @@ async function editar(comercioId, quienEdita, id, datos) {
     cambios.nombre = limpiar(datos.nombre, 80);
     if (!cambios.nombre) throw AppError.badRequest('Poné el nombre');
   }
-  if (datos.email !== undefined) {
-    const email = limpiar(datos.email, 120).toLowerCase();
-    if (!EMAIL.test(email)) throw AppError.badRequest('El email no es válido');
-    if (email !== u.email && (await Usuario.findOne({ where: conComercio(comercioId, { email }), attributes: ['id'] }))) {
-      throw AppError.conflict('Ya hay una persona con ese email', 'EMAIL_REPETIDO');
+  if (datos.usuario !== undefined) {
+    const usuario = normalizarUsuario(datos.usuario);
+    if (!USUARIO_VALIDO.test(usuario)) throw AppError.badRequest(USUARIO_MAL);
+    if (usuario !== u.usuario && (await Usuario.findOne({ where: conComercio(comercioId, { usuario }), attributes: ['id'] }))) {
+      throw AppError.conflict('Ese nombre de usuario ya está en uso', 'USUARIO_REPETIDO');
     }
-    cambios.email = email;
+    cambios.usuario = usuario;
   }
   let rolNuevo = u.rol;
   if (datos.rolId !== undefined && Number(datos.rolId) !== u.rolId) {
