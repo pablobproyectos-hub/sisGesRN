@@ -11,6 +11,6 @@ export const ENTREGAS = [
     id: 'retiro',
     titulo: 'Retiro en el local',
     detalle: () => CONTACTO.direccion,
-    texto: 'Apartamos tus prendas y el pago lo coordinamos con vos. Cuando esté disponible, vas a poder pagar acá mismo.',
+    texto: 'Apartamos tus prendas para que las pases a buscar.',
   },
 ];

@@ -1,14 +1,16 @@
 const crypto = require('crypto');
 const { Op } = require('sequelize');
-const { sequelize, Pedido, PedidoItem, Variante, Modelo, ValorAtributo, Comercio, Venta, VentaItem, VentaPago, MedioPago, MovimientoStock } = require('../models');
+const { sequelize, Pedido, PedidoItem, Variante, Modelo, ValorAtributo, Comercio, Venta, VentaItem, VentaPago, MedioPago, MovimientoStock, MovimientoCliente, Cliente, CuentaDestino } = require('../models');
 const AppError = require('../utils/AppError');
 const { conComercio } = require('../utils/scopeComercio');
+const { precioVigente } = require('../utils/precios');
 const { normalizarCodigo } = require('../utils/codigos');
 const { aplicarMovimiento } = require('./stock.service');
 const modelos = require('./modelos.service');
 const pagos = require('./pagos.service');
 const caja = require('./caja.service');
 const ventas = require('./ventas.service');
+const { aplicarPlan } = require('../utils/tarjetas');
 const { datosPublicos } = require('./comercios.service');
 
 /** Minutos que se aparta el stock mientras el pedido espera el pago. */
@@ -24,13 +26,14 @@ function presentar(p, comercio) {
     fecha: p.createdAt,
     venceEn: p.venceEn,
     pagadoEn: p.pagadoEn,
-    cliente: { nombre: p.clienteNombre, telefono: p.clienteTelefono, email: p.clienteEmail },
+    cliente: { nombre: p.clienteNombre, dni: p.clienteDni, telefono: p.clienteTelefono, email: p.clienteEmail },
     nota: p.nota,
     subtotal: num(p.subtotal),
     recargo: num(p.recargo),
     total: num(p.total),
     medioPago: p.medioPago,
     pagoUrl: p.pagoUrl,
+    aliasPago: p.aliasPago,
     items: (p.items || []).map((i) => ({
       codigo: i.codigo,
       descripcion: i.descripcion,
@@ -74,14 +77,42 @@ function validarCliente(c = {}) {
   const telefono = String(c.telefono || '').trim().slice(0, 40);
   const email = String(c.email || '').trim().slice(0, 120);
   if (nombre.length < 2) throw AppError.badRequest('Poné tu nombre');
+  const dni = String(c.dni || '').replace(/[.\s-]/g, '');
+  if (!/^\d{7,8}$/.test(dni)) throw AppError.badRequest('Poné tu DNI (7 u 8 números)');
   if (telefono.replace(/\D/g, '').length < 6) throw AppError.badRequest('Poné un teléfono para avisarte');
   if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw AppError.badRequest('El email no parece válido');
-  return { nombre, telefono, email: email || null };
+  return { nombre, dni, telefono, email: email || null };
+}
+
+/** Formas de pagar que elige el cliente en la tienda. */
+const FORMAS = ['transferencia', 'local'];
+
+/**
+ * Qué cuenta le toca a un pedido por transferencia: los alias se van turnando (el siguiente al del
+ * último pedido). Quien ya había visto uno y vuelve a armar la compra, se queda con el mismo.
+ */
+async function elegirCuenta(comercioId, previa, transaction) {
+  const cuentas = (await CuentaDestino.findAll({ where: conComercio(comercioId, { activo: true, enTienda: true }), order: [['orden', 'ASC'], ['id', 'ASC']], transaction })).filter((c) => c.detalle);
+  if (!cuentas.length) return null;
+  const misma = cuentas.find((c) => c.id === previa);
+  if (misma) return misma;
+  const ultimo = await Pedido.findOne({ where: conComercio(comercioId, { cuentaDestinoId: { [Op.ne]: null } }), order: [['numero', 'DESC']], transaction });
+  const i = cuentas.findIndex((c) => c.id === ultimo?.cuentaDestinoId);
+  return cuentas[(i + 1) % cuentas.length];
+}
+
+/** El cliente rehizo la compra sin haber dicho "ya transferí": el intento anterior se cancela. */
+async function reemplazar(comercio, token) {
+  if (typeof token !== 'string' || !token) return null;
+  const p = await Pedido.findOne({ where: conComercio(comercio.id, { token, medioPago: 'transferencia' }) });
+  if (!p || ['pagado', 'entregado'].includes(p.estado)) return null;
+  if (p.estado === 'pendiente') await cambiarEstado(comercio.id, { token }, 'cancelado', ['pendiente']);
+  return p.cuentaDestinoId;
 }
 
 /**
  * Crea un pedido desde la tienda. Los PRECIOS salen de la base, nunca del cliente.
- * datos = { items: [{ codigo, cantidad }], cliente: { nombre, telefono, email }, nota }
+ * datos = { items: [{ codigo, cantidad }], cliente: { nombre, dni, telefono, email }, nota, forma, anterior }
  */
 async function crear(comercio, datos = {}) {
   await vencerPendientes(comercio.id);
@@ -96,6 +127,9 @@ async function crear(comercio, datos = {}) {
     if (!codigo || !Number.isInteger(cantidad) || cantidad < 1 || cantidad > 20) throw AppError.badRequest('Revisá los productos y cantidades');
     pedidas.set(codigo, (pedidas.get(codigo) || 0) + cantidad);
   }
+  const forma = FORMAS.includes(datos.forma) ? datos.forma : null;
+  // Antes de mirar el stock: si no, el intento anterior le ocuparía la última prenda a la misma persona.
+  const cuentaPrevia = await reemplazar(comercio, datos.anterior);
 
   const creado = await sequelize.transaction(async (transaction) => {
     const variantes = await Variante.findAll({ where: conComercio(comercio.id, { codigoBusqueda: [...pedidas.keys()], activo: true }), order: [['id', 'ASC']], lock: transaction.LOCK.UPDATE, transaction });
@@ -115,7 +149,7 @@ async function crear(comercio, datos = {}) {
         const f = await modelos.ficha(comercio.id, m.id, { puedeVerCostos: false });
         fotos.set(m.id, (f.fotos.find((x) => x.tipo !== 'video') || {}).url || null);
       }
-      const precioUnitario = num(m.precio);
+      const precioUnitario = precioVigente(m);
       const talle = valores.get(v.valor1Id) || null;
       const color = valores.get(v.valor2Id) || null;
       items.push({ varianteId: v.id, codigo: v.codigo, descripcion: String(m.nombre).slice(0, 200), talle, color, foto: fotos.get(m.id), cantidad, precioUnitario, subtotal: redondear(precioUnitario * cantidad) });
@@ -124,12 +158,13 @@ async function crear(comercio, datos = {}) {
     await Comercio.findByPk(comercio.id, { transaction, lock: transaction.LOCK.UPDATE });
     const ultimo = await Pedido.max('numero', { where: conComercio(comercio.id), transaction });
     const numero = (ultimo || 0) + 1;
+    const cuenta = forma === 'transferencia' ? await elegirCuenta(comercio.id, cuentaPrevia, transaction) : null;
     const pedido = await Pedido.create(
       {
         comercioId: comercio.id, numero, token: crypto.randomBytes(18).toString('base64url'), estado: 'pendiente',
-        clienteNombre: cliente.nombre, clienteTelefono: cliente.telefono, clienteEmail: cliente.email,
+        clienteNombre: cliente.nombre, clienteDni: cliente.dni, clienteTelefono: cliente.telefono, clienteEmail: cliente.email,
         nota: typeof datos.nota === 'string' ? datos.nota.trim().slice(0, 300) || null : null,
-        subtotal, recargo: 0, total: subtotal, medioPago: 'manual', venceEn: new Date(Date.now() + MINUTOS_RESERVA * 60000),
+        subtotal, recargo: 0, total: subtotal, medioPago: forma || 'manual', aliasPago: cuenta?.detalle || null, cuentaDestinoId: cuenta?.id || null, venceEn: new Date(Date.now() + MINUTOS_RESERVA * 60000),
       },
       { transaction }
     );
@@ -143,7 +178,7 @@ async function crear(comercio, datos = {}) {
   // Cobro: con el proveedor "manual" no hace nada; con Mercado Pago devuelve el link de pago.
   try {
     const cobro = await pagos.iniciarPago(comercio, creado);
-    await creado.update(cobro);
+    await creado.update(forma ? { ...cobro, medioPago: forma } : cobro);
   } catch (err) {
     await cancelarPorToken(comercio, creado.token);
     throw err;
@@ -203,18 +238,44 @@ async function registrarVenta(comercioId, usuarioId, pedido, cobro, transaction)
   if (!medio) medio = medios.find((m) => !m.esEfectivo && !m.esCuentaCorriente) || medios.find((m) => m.esEfectivo) || medios[0];
   if (!medio) throw AppError.badRequest('No hay formas de pago cargadas');
   if (medio.esCuentaCorriente) throw AppError.badRequest('Un pedido online no se puede anotar en cuenta corriente');
-  const total = redondear(num(pedido.total));
-  const cuentaDestinoId = await caja.validarCuenta(comercioId, medio, cobro.cuentaDestinoId, { obligatoria: total > 0, transaction });
+  const base = redondear(num(pedido.total));
+  // Pago parcial: paga `entrega` ahora y el resto queda en la cuenta corriente del cliente.
+  let entrega = base;
+  let cliente = null;
+  let medioFiado = null;
+  if (cobro.entrega !== undefined && cobro.entrega !== null) {
+    entrega = redondear(Number(cobro.entrega));
+    if (!Number.isFinite(entrega) || entrega <= 0 || entrega > base) throw AppError.badRequest('La entrega tiene que ser mayor que cero y no pasar el total');
+  }
+  if (entrega < base) {
+    medioFiado = medios.find((m) => m.esCuentaCorriente);
+    if (!medioFiado) throw AppError.badRequest('La cuenta corriente está apagada: no se puede dejar saldo');
+    cliente = await Cliente.findOne({ where: conComercio(comercioId, { id: Number(cobro.clienteId) || 0 }), transaction });
+    if (!cliente) throw AppError.badRequest('Elegí a qué cliente se le anota lo que queda', 'FALTA_CLIENTE');
+  }
+  const plan = aplicarPlan(medio, entrega, cobro);
+  const total = redondear(base + plan.recargo);
+  const recargo = redondear(num(pedido.recargo) + plan.recargo);
+  const cuentaDestinoId = await caja.validarCuenta(comercioId, medio, cobro.cuentaDestinoId, { obligatoria: entrega > 0, transaction });
   const cajaHoy = await caja.asegurar(comercioId, usuarioId, transaction);
   const venta = await Venta.create(
-    { comercioId, usuarioId, canal: 'online', subtotal: num(pedido.subtotal), descuento: 0, recargo: num(pedido.recargo), total, nota: `Pedido online #${pedido.numero} · ${pedido.clienteNombre}`.slice(0, 200), cajaId: cajaHoy.id, clienteId: null },
+    { comercioId, usuarioId, canal: 'online', subtotal: num(pedido.subtotal), descuento: 0, recargo, total, nota: `Pedido online #${pedido.numero} · ${pedido.clienteNombre}`.slice(0, 200), cajaId: cajaHoy.id, clienteId: cliente ? cliente.id : null },
     { transaction }
   );
   await VentaItem.bulkCreate(
     items.map((i) => ({ ventaId: venta.id, varianteId: i.varianteId, codigo: i.codigo, descripcion: i.descripcion, cantidad: i.cantidad, precioUnitario: num(i.precioUnitario), subtotal: num(i.subtotal), ventaItemOrigenId: null })),
     { transaction }
   );
-  if (total !== 0) await VentaPago.create({ ventaId: venta.id, medioPagoId: medio.id, monto: total, cuentaDestinoId }, { transaction });
+  if (entrega > 0) await VentaPago.create({ ventaId: venta.id, medioPagoId: medio.id, monto: redondear(entrega + plan.recargo), cuentaDestinoId, tarjeta: plan.tarjeta, cuotas: plan.cuotas }, { transaction });
+  if (medioFiado) {
+    const resto = redondear(base - entrega);
+    await VentaPago.create({ ventaId: venta.id, medioPagoId: medioFiado.id, monto: resto }, { transaction });
+    await MovimientoCliente.create(
+      { comercioId, clienteId: cliente.id, tipo: 'compra', monto: resto, concepto: `Compra · venta #${venta.id}`, fecha: new Date(), ventaId: venta.id, usuarioId },
+      { transaction }
+    );
+  }
+  if (plan.recargo) await pedido.update({ recargo, total }, { transaction });
   await MovimientoStock.update({ tipo: 'venta', ventaId: venta.id }, { where: { pedidoId: pedido.id, tipo: 'reserva' }, transaction });
   return venta.id;
 }
@@ -224,7 +285,14 @@ async function listar(comercioId, { estado } = {}) {
   await vencerPendientes(comercioId);
   const where = conComercio(comercioId, estado ? { estado } : {});
   const filas = await Pedido.findAll({ where, include: conItems, order: [['createdAt', 'DESC']], limit: 100 });
-  return filas.map((p) => presentar(p));
+  // Lo que quedó a cuenta en cada pedido, para saberlo al entregar.
+  const fiados = await VentaPago.findAll({
+    where: { ventaId: filas.map((p) => p.ventaId).filter(Boolean) },
+    include: [{ model: Venta, as: 'venta', attributes: [], required: true, where: conComercio(comercioId, { anuladaEn: null }) }],
+  });
+  const cc = new Set((await MedioPago.findAll({ where: conComercio(comercioId, { esCuentaCorriente: true }) })).map((m) => m.id));
+  const deuda = new Map(fiados.filter((f) => cc.has(f.medioPagoId)).map((f) => [f.ventaId, num(f.monto)]));
+  return filas.map((p) => ({ ...presentar(p), cuentaDestinoId: p.cuentaDestinoId, aCuenta: deuda.get(p.ventaId) || 0 }));
 }
 /** Para el aviso del panel: cuántos pedidos esperan pago y cuántos están pagados por entregar. */
 async function resumen(comercioId) {

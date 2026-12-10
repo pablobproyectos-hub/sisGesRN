@@ -11,7 +11,7 @@ const fecha = (iso) => (iso ? new Date(iso).toLocaleDateString('es-AR', { day: '
  * primero se pregunta si el cliente ya tiene cuenta. Si la tiene, se la busca y se
  * le muestra su estado; si no, se la crea ahí mismo. `resto` es lo que va a quedar debiendo.
  */
-export default function CuentaDelCliente({ cliente, onElegir, resto, devolver }) {
+export default function CuentaDelCliente({ cliente, onElegir, resto, devolver, sugerido }) {
   const [tiene, setTiene] = useState(null); // null | 'si' | 'no'
   const [estado, setEstado] = useState(null);
   const [sinPermiso, setSinPermiso] = useState(false);
@@ -68,6 +68,7 @@ export default function CuentaDelCliente({ cliente, onElegir, resto, devolver })
               key={tiene}
               cliente={null}
               iniciarNuevo={tiene === 'no'}
+              sugerido={sugerido}
               onElegir={(c) => {
                 setCreado(tiene === 'no');
                 elegir(c);

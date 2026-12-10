@@ -6,6 +6,7 @@ import { useSesion } from '../lib/sesion';
 import { Barra } from '../components/Layout';
 import { Aviso, Chip, Hoja, Paso, useTostada } from '../components/Comunes';
 import GrillaStock from '../components/GrillaStock';
+import PlanTarjeta, { pidePlan, planElegido, recargoDePlan, textoPlan } from '../components/PlanTarjeta';
 import CuentaDelCliente from '../components/CuentaDelCliente';
 import Escaner, { codigoDesdeQr } from '../components/Escaner';
 import { IconoBasura, IconoBuscar, IconoCerrar, IconoCheck, IconoPercha, IconoQr } from '../components/Iconos';
@@ -191,7 +192,7 @@ export default function Vender() {
                       <span className="codigo">{m.codigoBase}</span> · {m.stockTotal} en stock
                     </div>
                   </div>
-                  <span className="num">{plata(m.precio)}</span>
+                  <span className="num">{plata(m.precioVenta)}</span>
                 </button>
               </li>
             ))}
@@ -211,7 +212,7 @@ export default function Vender() {
               <span>
                 {[
                   hecha.cliente && `Cliente: ${hecha.cliente.nombre}`,
-                  ...hecha.pagos.map((p) => `${p.medio}${p.cuenta ? ` (${p.cuenta})` : ''} ${plata(Math.abs(p.monto))}`),
+                  ...hecha.pagos.map((p) => `${p.medio}${textoPlan(p)}${p.cuenta ? ` (${p.cuenta})` : ''} ${plata(Math.abs(p.monto))}`),
                   hecha.vuelto > 0 && `Vuelto ${plata(hecha.vuelto)}`,
                   'El stock ya se actualizó.',
                 ]
@@ -368,7 +369,7 @@ export default function Vender() {
                       <span className="codigo">{m.codigoBase}</span> · {m.stockTotal} en stock
                     </div>
                   </div>
-                  <span className="num">{plata(m.precio)}</span>
+                  <span className="num">{plata(m.precioVenta)}</span>
                 </button>
               </li>
             ))}
@@ -459,7 +460,7 @@ function ElegirVariante({ modeloId, onCerrar, onElegir }) {
             <div>
               <div className="codigo tenue">{ficha.codigoBase}</div>
               <div className="num" style={{ fontSize: '1.3rem', fontWeight: 700 }}>
-                {plata(ficha.precio)}
+                {plata(ficha.precioVenta)}
               </div>
             </div>
           </div>
@@ -470,7 +471,7 @@ function ElegirVariante({ modeloId, onCerrar, onElegir }) {
             variantes={ficha.variantes}
             onTocar={(v) =>
               v.stock > 0 &&
-              onElegir({ varianteId: v.id, codigo: v.codigo, nombre: ficha.nombre, detalle: detalle(v), precio: ficha.precio, stock: v.stock, foto: ficha.fotos[0]?.url || null })
+              onElegir({ varianteId: v.id, codigo: v.codigo, nombre: ficha.nombre, detalle: detalle(v), precio: ficha.precioVenta, stock: v.stock, foto: ficha.fotos[0]?.url || null })
             }
           />
         </>
@@ -499,6 +500,7 @@ function Cobrar({ carrito, sesion, onCerrar, onListo }) {
   const [pagaCon, setPagaCon] = useState('');
   const [cuentas, setCuentas] = useState([]);
   const [cuentaPorMedio, setCuentaPorMedio] = useState({}); // medioId -> cuentaId
+  const [planPorMedio, setPlanPorMedio] = useState({}); // medioId -> { tarjeta, cuotas }
   const [cliente, setCliente] = useState(null);
   const [nota, setNota] = useState('');
   const [guardando, setGuardando] = useState(false);
@@ -552,6 +554,10 @@ function Cobrar({ carrito, sesion, onCerrar, onListo }) {
   const aCuentaCorriente = pagos.some((p) => medioPorId.get(p.medioPagoId)?.esCuentaCorriente);
   const faltaCliente = aCuentaCorriente && !cliente;
   for (const p of pagos) if (cuentaPorMedio[p.medioPagoId] && medioPorId.get(p.medioPagoId)?.pideCuenta) p.cuentaDestinoId = cuentaPorMedio[p.medioPagoId];
+  // Tarjetas: cada pago va sin recargo; las cuotas lo suman aparte (el servidor lo vuelve a calcular).
+  const conTarjeta = pagos.filter((p) => p.monto > 0 && pidePlan(medioPorId.get(p.medioPagoId)));
+  const faltaPlan = conTarjeta.some((p) => !planElegido(medioPorId.get(p.medioPagoId), planPorMedio[p.medioPagoId]));
+  const recargoTarjeta = conTarjeta.reduce((s, p) => s + recargoDePlan(medioPorId.get(p.medioPagoId), p.monto, planPorMedio[p.medioPagoId]), 0);
   const sumaPagos = pagos.reduce((s, p) => s + p.monto, 0);
   const falta = Math.round((total - sumaPagos) * 100) / 100;
   const efectivoACobrar = pagos.filter((p) => p.medioPagoId === efectivoId).reduce((s, p) => s + p.monto, 0);
@@ -567,7 +573,7 @@ function Cobrar({ carrito, sesion, onCerrar, onListo }) {
           items: carrito.items.map((i) => ({ varianteId: i.varianteId, cantidad: i.devolucion ? -i.cantidad : i.cantidad, ventaItemId: i.ventaItemId || undefined })),
           descuento: descuento > 0 ? { tipo: descTipo, valor: Number(descValor) } : undefined,
           recargo: recargo > 0 ? { tipo: recTipo, valor: Number(recValor) } : undefined,
-          pagos,
+          pagos: pagos.map((p) => (conTarjeta.includes(p) ? { ...p, ...planPorMedio[p.medioPagoId] } : p)),
           clienteId: cliente ? cliente.id : undefined,
           nota: nota || undefined,
         },
@@ -612,10 +618,16 @@ function Cobrar({ carrito, sesion, onCerrar, onListo }) {
             <dd className="num">+ {plata(recargo)}</dd>
           </>
         )}
+        {recargoTarjeta > 0 && (
+          <>
+            <dt>Recargo tarjeta</dt>
+            <dd className="num">+ {plata(recargoTarjeta)}</dd>
+          </>
+        )}
       </dl>
       <div className="total-grande">
         <span>{devolver ? 'Se le devuelve' : 'Total'}</span>
-        <span className="num">{plata(Math.abs(total))}</span>
+        <span className="num">{plata(Math.abs(total + recargoTarjeta))}</span>
       </div>
       </div>
 
@@ -797,6 +809,15 @@ function Cobrar({ carrito, sesion, onCerrar, onListo }) {
               )}
             </div>
           )}
+          {conTarjeta.map((p) => (
+            <PlanTarjeta
+              key={p.medioPagoId}
+              medio={medioPorId.get(p.medioPagoId)}
+              base={p.monto}
+              valor={planPorMedio[p.medioPagoId]}
+              onElegir={(sel) => setPlanPorMedio({ ...planPorMedio, [p.medioPagoId]: sel })}
+            />
+          ))}
           {piden.map((p) => (
             <div key={p.medioPagoId} style={{ marginTop: 12 }}>
               <div className="etiqueta-campo">
@@ -843,9 +864,11 @@ function Cobrar({ carrito, sesion, onCerrar, onListo }) {
       </label>
 
       <Aviso>{error}</Aviso>
-      <button type="button" className="btn btn--acento btn--ancho btn--grande" onClick={confirmar} aria-busy={guardando} disabled={guardando || !medios || pasaTope || falta !== 0 || faltaCuenta || faltaCliente}>
+      <button type="button" className="btn btn--acento btn--ancho btn--grande" onClick={confirmar} aria-busy={guardando} disabled={guardando || !medios || pasaTope || falta !== 0 || faltaPlan || faltaCuenta || faltaCliente}>
         {guardando
           ? 'Registrando…'
+          : faltaPlan
+            ? 'Elegí tarjeta y cuotas'
           : faltaCuenta
             ? 'Elegí a qué cuenta llegó'
             : faltaCliente
@@ -855,8 +878,8 @@ function Cobrar({ carrito, sesion, onCerrar, onListo }) {
             : carrito.devuelto > 0
               ? total === 0
                 ? 'Registrar cambio (sin diferencia)'
-                : `Registrar cambio y cobrar ${plata(total)}`
-              : `Registrar venta de ${plata(total)}`}
+                : `Registrar cambio y cobrar ${plata(total + recargoTarjeta)}`
+              : `Registrar venta de ${plata(total + recargoTarjeta)}`}
       </button>
     </Hoja>
   );
@@ -985,6 +1008,7 @@ function DetalleVenta({ id, puede, onCerrar, onCambio, onAnulada }) {
               <span key={n} style={{ display: 'contents' }}>
                 <dt className="muy-tenue">
                   {p.medio}
+                  {textoPlan(p)}
                   {p.cuenta && ` · ${p.cuenta}`}
                 </dt>
                 <dd className="num muy-tenue">{plata(p.monto)}</dd>

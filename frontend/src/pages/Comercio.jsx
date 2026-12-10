@@ -4,7 +4,7 @@ import { api } from '../lib/api';
 import { useSesion } from '../lib/sesion';
 import { Barra } from '../components/Layout';
 import { Aviso, EstadoVacio, Hoja, useTostada } from '../components/Comunes';
-import { IconoMas } from '../components/Iconos';
+import { IconoCerrar, IconoMas } from '../components/Iconos';
 
 /** Datos del local (los ve el cliente en la tienda online), formas de pago y cuentas de transferencias. */
 export default function Comercio() {
@@ -148,7 +148,8 @@ export default function Comercio() {
                 <button type="button" className="fila-config__cuerpo" onClick={() => setHoja({ clase: 'medio', id: m.id })}>
                   <span className="fila-config__texto">
                     <strong>{m.nombre}</strong>
-                    <small>{m.esEfectivo ? 'Efectivo · se controla en la caja' : m.esCuentaCorriente ? 'Fiado · cuenta corriente' : m.pideCuenta ? 'Pregunta a qué cuenta llegó' : 'Cobro directo'}</small>
+                    <small>{m.esEfectivo ? 'Efectivo · se controla en la caja' : m.esCuentaCorriente ? 'Fiado · cuenta corriente' : m.pideCuenta ? 'Pregunta a qué cuenta llegó' : 'Cobro directo'}
+                      {m.planes?.length > 0 && ' · con cuotas'}</small>
                   </span>
                 </button>
                 <label className="interruptor interruptor--solo" aria-label={`Usar ${m.nombre}`}>
@@ -167,7 +168,7 @@ export default function Comercio() {
             </button>
           </div>
           <p className="muy-tenue" style={{ margin: '0 2px 12px' }}>
-            Donde te pueden transferir (Mercado Pago, bancos, Cuenta DNI…). Al cobrar se elige a cuál llegó y en la caja ves cuánto entró en cada una.
+            Donde te pueden transferir (Mercado Pago, bancos, Cuenta DNI…). Al cobrar se elige a cuál llegó y en la caja ves cuánto entró en cada una. Los alias de las cuentas marcadas para la tienda online se van turnando entre los clientes.
           </p>
           {cuentas.length === 0 ? (
             <EstadoVacio icono={<IconoMas />} titulo="Todavía no cargaste ninguna">Tocá “Nueva” para agregar la primera.</EstadoVacio>
@@ -178,7 +179,7 @@ export default function Comercio() {
                   <button type="button" className="fila-config__cuerpo" onClick={() => setHoja({ clase: 'cuenta', id: c.id })}>
                     <span className="fila-config__texto">
                       <strong>{c.nombre}</strong>
-                      <small>{c.detalle || 'Sin alias ni CBU'}</small>
+                      <small>{c.detalle || 'Sin alias ni CBU'}{tienda && c.detalle && c.enTienda && ' · se muestra en la tienda'}</small>
                     </span>
                   </button>
                   <label className="interruptor interruptor--solo" aria-label={`Usar ${c.nombre}`}>
@@ -228,6 +229,8 @@ function HojaMedio({ medio, onGuardar, onCerrar }) {
   const nuevo = !medio;
   const [nombre, setNombre] = useState(medio?.nombre || '');
   const [pideCuenta, setPideCuenta] = useState(Boolean(medio?.pideCuenta));
+  const [planes, setPlanes] = useState(medio?.planes || []);
+  const cambiarPlan = (i, clave, valor) => setPlanes(planes.map((p, n) => (n === i ? { ...p, [clave]: valor } : p)));
   const [guardando, setGuardando] = useState(false);
   const fijo = medio && (medio.esEfectivo || medio.esCuentaCorriente);
   return (
@@ -236,7 +239,7 @@ function HojaMedio({ medio, onGuardar, onCerrar }) {
         onSubmit={async (e) => {
           e.preventDefault();
           setGuardando(true);
-          const ok = await onGuardar({ nombre: nombre.trim(), pideCuenta, activo: medio?.activo });
+          const ok = await onGuardar({ nombre: nombre.trim(), pideCuenta, activo: medio?.activo, planes: nuevo || fijo ? undefined : planes });
           setGuardando(false);
           if (ok) onCerrar();
         }}
@@ -255,6 +258,32 @@ function HojaMedio({ medio, onGuardar, onCerrar }) {
             </label>
           </div>
         )}
+        {!nuevo && !fijo && (
+          <fieldset className="planes">
+            <legend className="etiqueta-campo">Tarjetas y cuotas</legend>
+            <p className="muy-tenue">Para débito y crédito. Al cobrar se elige la tarjeta y las cuotas, y se suma el recargo solo.</p>
+            {planes.length > 0 && (
+              <div className="planes__fila muy-tenue" aria-hidden="true">
+                <span>Tarjeta</span>
+                <span>Cuotas</span>
+                <span>Recargo %</span>
+              </div>
+            )}
+            {planes.map((p, i) => (
+              <div key={i} className="planes__fila">
+                <input className="input" value={p.tarjeta} maxLength={40} placeholder="Visa" aria-label="Tarjeta" required onChange={(e) => cambiarPlan(i, 'tarjeta', e.target.value)} />
+                <input className="input num" type="number" inputMode="numeric" min="1" max="60" value={p.cuotas} aria-label="Cuotas" required onChange={(e) => cambiarPlan(i, 'cuotas', e.target.value)} />
+                <input className="input num" type="number" inputMode="decimal" min="0" max="500" step="any" value={p.recargo} placeholder="0" aria-label="Recargo en porcentaje" onChange={(e) => cambiarPlan(i, 'recargo', e.target.value)} />
+                <button type="button" className="icono-btn" aria-label="Quitar" onClick={() => setPlanes(planes.filter((_, n) => n !== i))}>
+                  <IconoCerrar />
+                </button>
+              </div>
+            ))}
+            <button type="button" className="btn btn--ancho" onClick={() => setPlanes([...planes, { tarjeta: planes.at(-1)?.tarjeta || '', cuotas: 1, recargo: '' }])}>
+              + Agregar tarjeta y cuotas
+            </button>
+          </fieldset>
+        )}
         <button type="submit" className="btn btn--primario btn--ancho" disabled={guardando || !nombre.trim()}>
           {guardando ? 'Guardando…' : nuevo ? 'Agregar' : 'Guardar'}
         </button>
@@ -267,6 +296,7 @@ function HojaCuenta({ cuenta, onGuardar, onCerrar }) {
   const nuevo = !cuenta;
   const [nombre, setNombre] = useState(cuenta?.nombre || '');
   const [detalle, setDetalle] = useState(cuenta?.detalle || '');
+  const [enTienda, setEnTienda] = useState(cuenta?.enTienda ?? true);
   const [guardando, setGuardando] = useState(false);
   return (
     <Hoja titulo={nuevo ? 'Nueva cuenta' : cuenta.nombre} onCerrar={onCerrar}>
@@ -274,7 +304,7 @@ function HojaCuenta({ cuenta, onGuardar, onCerrar }) {
         onSubmit={async (e) => {
           e.preventDefault();
           setGuardando(true);
-          const ok = await onGuardar({ nombre: nombre.trim(), detalle: detalle.trim() });
+          const ok = await onGuardar({ nombre: nombre.trim(), detalle: detalle.trim(), enTienda });
           setGuardando(false);
           if (ok) onCerrar();
         }}
@@ -287,6 +317,12 @@ function HojaCuenta({ cuenta, onGuardar, onCerrar }) {
           <span>Alias o CBU (opcional)</span>
           <input className="input" value={detalle} onChange={(e) => setDetalle(e.target.value)} maxLength={120} />
         </label>
+        <div className="grupo-interruptores">
+          <label className="interruptor interruptor--fila">
+            <span>Mostrar este alias en la tienda online</span>
+            <input type="checkbox" checked={enTienda} onChange={(e) => setEnTienda(e.target.checked)} />
+          </label>
+        </div>
         <button type="submit" className="btn btn--primario btn--ancho" disabled={guardando || !nombre.trim()}>
           {guardando ? 'Guardando…' : nuevo ? 'Agregar cuenta' : 'Guardar'}
         </button>

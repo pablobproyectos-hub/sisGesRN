@@ -1,6 +1,7 @@
 const { Op } = require('sequelize');
 const { sequelize, Caja, Comercio, CuentaDestino, Venta, VentaPago, MedioPago, MovimientoDinero, Usuario } = require('../models');
 const AppError = require('../utils/AppError');
+const { limpiarPlanes } = require('../utils/tarjetas');
 const { conComercio } = require('../utils/scopeComercio');
 
 /**
@@ -32,6 +33,7 @@ async function medios(comercioId, { soloActivos = false } = {}) {
     id: m.id,
     nombre: m.nombre,
     esEfectivo: m.esEfectivo,
+    planes: m.planes || [],
     pideCuenta: m.pideCuenta,
     esCuentaCorriente: m.esCuentaCorriente,
     activo: m.activo,
@@ -46,6 +48,7 @@ async function guardarMedio(comercioId, id, datos = {}) {
   if (datos.esEfectivo !== undefined) campos.esEfectivo = Boolean(datos.esEfectivo);
   if (datos.activo !== undefined) campos.activo = Boolean(datos.activo);
   if (datos.pideCuenta !== undefined) campos.pideCuenta = Boolean(datos.pideCuenta);
+  if (datos.planes !== undefined) campos.planes = limpiarPlanes(datos.planes);
   if (datos.orden !== undefined && Number.isInteger(Number(datos.orden))) campos.orden = Number(datos.orden);
   if (id) {
     const medio = await MedioPago.findOne({ where: conComercio(comercioId, { id }) });
@@ -55,6 +58,7 @@ async function guardarMedio(comercioId, id, datos = {}) {
       delete campos.esEfectivo;
       delete campos.pideCuenta;
     }
+    if (medio.esCuentaCorriente || medio.esEfectivo) delete campos.planes;
     await medio.update(campos);
     return medio;
   }
@@ -68,7 +72,7 @@ async function cuentas(comercioId, { soloActivas = false } = {}) {
     where: conComercio(comercioId, soloActivas ? { activo: true } : {}),
     order: [['orden', 'ASC'], ['id', 'ASC']],
   });
-  return filas.map((c) => ({ id: c.id, nombre: c.nombre, detalle: c.detalle, activo: c.activo }));
+  return filas.map((c) => ({ id: c.id, nombre: c.nombre, detalle: c.detalle, activo: c.activo, enTienda: c.enTienda }));
 }
 
 async function guardarCuenta(comercioId, id, datos = {}) {
@@ -79,6 +83,7 @@ async function guardarCuenta(comercioId, id, datos = {}) {
   }
   if (datos.detalle !== undefined) campos.detalle = texto(datos.detalle, 120);
   if (datos.activo !== undefined) campos.activo = Boolean(datos.activo);
+  if (datos.enTienda !== undefined) campos.enTienda = Boolean(datos.enTienda);
   if (id) {
     const cuenta = await CuentaDestino.findOne({ where: conComercio(comercioId, { id }) });
     if (!cuenta) throw AppError.notFound('Cuenta no encontrada');

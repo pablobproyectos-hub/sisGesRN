@@ -516,7 +516,14 @@ button.celda:active:not(.celda--cero) { scale: 0.94; background: var(--acento-fo
 .btn--suave { background: var(--acento-fondo); color: var(--acento-oscuro); box-shadow: none; }
 .btn--suave.btn--chico { min-height: 40px; }
 .seccion-productos { margin-top: 14px; }
-.productos-filtros { margin-top: 16px; display: flex; flex-direction: column; gap: 6px; }
+.productos-filtros { margin-top: 16px; padding: 18px 16px 16px; border-radius: 30px; text-align: center; }
+.productos-filtros__titulo { margin: 10px 0 4px; color: var(--tinta-2); }
+.productos-filtros__titulo:first-child { margin-top: 0; }
+.productos-filtros .chips--fila { justify-content: safe center; }
+.productos-filtros__mas { margin-top: 12px; border-radius: 999px; }
+.plan-tarjeta { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.planes { border: 0; margin: 0 0 14px; padding: 0; min-width: 0; }
+.planes__fila { display: grid; grid-template-columns: minmax(0, 1fr) 70px 84px 44px; gap: 6px; align-items: center; margin-bottom: 6px; }
 .rotulo-seccion { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--tinta-3); margin: 0 4px 8px; }
 .lista--tarjeta { padding: 0 14px; }
 .lista--tarjeta .fila-boton { margin: -12px -14px; padding: 12px 14px; width: calc(100% + 28px); border-radius: 2px; }

@@ -36,6 +36,8 @@ export default function ProductoForm() {
   const [ficha, setFicha] = useState(null);
   const [tipoId, setTipoId] = useState(null);
   const [precio, setPrecio] = useState('');
+  const [precioOferta, setPrecioOferta] = useState('');
+  const [genero, setGenero] = useState('mujer');
   const [costo, setCosto] = useState('');
   const [ubicacion, setUbicacion] = useState('');
   const [notas, setNotas] = useState('');
@@ -71,6 +73,8 @@ export default function ProductoForm() {
         setFicha(f);
         setTipoId(f.tipo.id);
         setPrecio(String(f.precio));
+        setPrecioOferta(f.precioOferta === null || f.precioOferta === undefined ? '' : String(f.precioOferta));
+        setGenero(f.genero);
         setCosto(f.costo === null || f.costo === undefined ? '' : String(f.costo));
         setUbicacion(f.ubicacion || '');
         setNotas(f.notas || '');
@@ -139,6 +143,7 @@ export default function ProductoForm() {
     setError(null);
     if (!tipoId) return setError('Elegí el tipo de producto.');
     if (precio === '' || Number(precio) < 0) return setError('Poné el precio.');
+    if (precioOferta !== '' && Number(precioOferta) >= Number(precio)) return setError('El precio de oportunidad tiene que ser menor que el precio de venta.');
     if (!esEdicion && pedidoGrilla.length === 0 && (cat.atributo(1) || cat.atributo(2))) {
       return setError('Elegí al menos un talle y un color.');
     }
@@ -146,6 +151,8 @@ export default function ProductoForm() {
     const datos = {
       tipoId,
       precio: Number(precio),
+      precioOferta: precioOferta === '' ? null : Number(precioOferta),
+      genero,
       ubicacion,
       notas,
       opciones,
@@ -308,6 +315,18 @@ export default function ProductoForm() {
           </div>
         </div>
 
+        {/* En qué parte del menú de la tienda aparece */}
+        <div className="campo">
+          <span>Para quién es</span>
+          <div className="chips">
+            {[['mujer', 'Mujer'], ['hombre', 'Hombre'], ['unisex', 'Unisex (las dos)']].map(([valor, nombre]) => (
+              <Chip key={valor} activo={genero === valor} onClick={() => setGenero(valor)}>
+                {nombre}
+              </Chip>
+            ))}
+          </div>
+        </div>
+
         <div style={{ display: 'grid', gridTemplateColumns: puede('ver_costos') ? '1fr 1fr' : '1fr', gap: 12 }}>
           <label className="campo">
             <span className="paso-titulo"><Num n={3} listo={Number(precio) > 0} mostrar={!esEdicion} />Precio de venta</span>
@@ -330,6 +349,21 @@ export default function ProductoForm() {
             </label>
           )}
         </div>
+
+        <label className="campo">
+          <span>Precio de oportunidad <small className="muy-tenue">(opcional: la prenda aparece en “Oportunidades” de la tienda)</small></span>
+          <input
+            className="input num"
+            type="number"
+            inputMode="decimal"
+            min="0"
+            step="any"
+            placeholder="Vacío = sin descuento"
+            value={precioOferta}
+            onChange={(e) => setPrecioOferta(e.target.value)}
+            disabled={esEdicion && !puede('cambiar_precios')}
+          />
+        </label>
 
         {/* Cantidades (solo al cargar; después se suma desde la ficha) */}
         {!esEdicion && (

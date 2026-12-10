@@ -6,6 +6,7 @@ import Logo from './Logo';
 import { useCarrito } from '../lib/carrito';
 import { usePedidosPorAtender } from '../lib/pedidosNuevos';
 import MenuPantallas from './MenuPantallas';
+import CartelPedidos from './CartelPedidos';
 import { IconoAtras, IconoCaja, IconoCarrito, IconoClientes, IconoEtiqueta, IconoGrafico, IconoMas, IconoMenu, IconoPercha, IconoProveedor, IconoTipos } from './Iconos';
 
 /** Barra superior: botón atrás opcional, título y acciones a la derecha. */
@@ -99,6 +100,7 @@ export default function Layout() {
   return (
     <div className="app">
       <AvisoSinConexion />
+      <CartelPedidos pedidos={pedidos} />
       <div className="pantalla" key={pathname}>
         <Outlet />
       </div>

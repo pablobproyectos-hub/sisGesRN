@@ -2,11 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useParams } from '../lib/ruta';
 import { api } from '../lib/api';
-import { plata } from '../lib/formato';
-import { Chip, EstadoVacio, Hoja } from '../components/Comunes';
-import { IconoAtras, IconoBuscar, IconoCarrito, IconoCerrar } from '../components/Iconos';
+import { Chip } from '../components/Comunes';
+import { IconoAtras, IconoBuscar } from '../components/Iconos';
 import { useBolsa } from '../lib/bolsa';
-import Logo, { PieMarca } from '../components/Logo';
+import { PieMarca } from '../components/Logo';
+import Tarjeta from '../components/tienda/Tarjeta';
+import CarruselPortada from '../components/tienda/CarruselPortada';
+import PanelLateral from '../components/tienda/PanelLateral';
+import MenuTienda, { GENEROS, plural } from '../components/tienda/MenuTienda';
 
 /**
  * Tienda online (catálogo público): lo que ve un cliente. Solo productos con
@@ -46,122 +49,54 @@ export function BolsaBoton({ slug, flotante = false }) {
     return undefined;
   }, [cantidad]);
   return (
-    <Link className="icono-btn bolsa-btn" to={`/carrito`} aria-label={`Carrito, ${mostrada} ${mostrada === 1 ? 'prenda' : 'prendas'}`} {...(flotante ? { 'data-bolsa-flotante': true } : { 'data-bolsa': true })}>
-      <IconoCarrito />
-      {mostrada > 0 && <span className="bolsa-btn__cuenta num" key={mostrada}>{mostrada}</span>}
+    <Link className="z-carrito bolsa-btn" to="/carrito" aria-label={`Carrito, ${mostrada} ${mostrada === 1 ? 'prenda' : 'prendas'}`} {...(flotante ? { 'data-bolsa-flotante': true } : { 'data-bolsa': true })}>
+      <span className="z-carrito__texto">Carrito</span>
+      <span className="z-carrito__cuenta num" key={mostrada}>{mostrada}</span>
     </Link>
   );
 }
 
-/**
- * Barra que baja desde arriba solo mientras la rosa viaja al carrito, cuando la barra
- * de siempre quedó fuera de la pantalla (celular, después de bajar). Al llegar, se va.
- */
-function BarraTemporal({ comercio, slug }) {
-  const [visible, setVisible] = useState(false);
-  const enVuelo = useRef(0);
-  const reloj = useRef(null);
+/** Barra de la tienda: menú, marca, buscar y carrito. Sobre la portada es transparente hasta que se baja. */
+export function Encabezado({ slug, atras, sobreFoto = false }) {
+  const [menu, setMenu] = useState(false);
+  const [bajo, setBajo] = useState(false);
   useEffect(() => {
-    const sale = () => { enVuelo.current = Math.max(0, enVuelo.current - 1); if (!enVuelo.current) { clearTimeout(reloj.current); reloj.current = setTimeout(() => setVisible(false), 1100); } };
-    const alLanzar = () => {
-      const fija = document.querySelector('[data-bolsa]');
-      const r = fija && fija.getBoundingClientRect();
-      if (r && r.width > 0 && r.bottom > 0 && r.top < window.innerHeight) return; // la barra de siempre se ve
-      enVuelo.current += 1;
-      clearTimeout(reloj.current);
-      setVisible(true);
-    };
-    window.addEventListener('rn-rosa', alLanzar);
-    window.addEventListener('rn-rosa-llego', sale);
-    return () => { window.removeEventListener('rn-rosa', alLanzar); window.removeEventListener('rn-rosa-llego', sale); clearTimeout(reloj.current); };
-  }, []);
+    if (!sobreFoto) return undefined;
+    const alBajar = () => setBajo(window.scrollY > window.innerHeight * 0.7);
+    alBajar();
+    window.addEventListener('scroll', alBajar, { passive: true });
+    return () => window.removeEventListener('scroll', alBajar);
+  }, [sobreFoto]);
   return (
-    <div className={`barra-temporal${visible ? ' barra-temporal--visible' : ''}`} aria-hidden={!visible}>
-      <div className="barra__fila">
-        <Logo invertido className="marca-barra" />
-        <div className="barra__titulo">{comercio?.nombre || ' '}</div>
-        <BolsaBoton slug={slug} flotante />
-      </div>
-    </div>
-  );
-}
-
-export function Encabezado({ comercio, slug, atras }) {
-  return (
-    <>
-    <BarraTemporal comercio={comercio} slug={slug} />
-    <header className="barra">
-      <div className="barra__fila">
+    <header className={`z-barra${sobreFoto ? ' z-barra--fija' : ''}${sobreFoto && !bajo ? ' z-barra--foto' : ''}`}>
+      <div className="z-barra__izq">
+        <button type="button" className="z-hamburguesa" onClick={() => setMenu(true)} aria-label="Abrir el menú" aria-expanded={menu} />
         {atras && (
-          <Link className="icono-btn" to={`/`} aria-label="Volver al catálogo">
+          <Link className="z-volver" to="/" aria-label="Volver al inicio">
             <IconoAtras />
           </Link>
         )}
-        <Logo invertido className="marca-barra" />
-        <div className="barra__titulo">{comercio?.nombre || ' '}</div>
+      </div>
+      <Link to="/" className="z-barra__marca" onClick={() => window.scrollTo(0, 0)}>Rosa Negra</Link>
+      <div className="z-barra__der">
+        <Link className="z-buscar" to="/?ver=todo&buscar=1" aria-label="Buscar">
+          <IconoBuscar />
+          <span>Buscar</span>
+        </Link>
         <BolsaBoton slug={slug} />
       </div>
+      {menu && <MenuTienda slug={slug} onCerrar={() => setMenu(false)} />}
     </header>
-    </>
   );
 }
+
+const PARAMS_CATALOGO = ['ver', 'genero', 'seccion', 'tipos', 'v1', 'v2', 'q'];
 
 export function Tienda() {
   const { slug } = useParams();
   const { info, error } = useTienda(slug);
-  const [params, setParams] = useSearchParams();
-  const [datos, setDatos] = useState(null);
-  const [texto, setTexto] = useState(params.get('q') || '');
-  const filtros = useMemo(
-    () => ({
-      q: params.get('q') || '',
-      tipos: (params.get('tipos') || '').split(',').filter(Boolean).map(Number),
-      v1: (params.get('v1') || '').split(',').filter(Boolean).map(Number),
-      v2: (params.get('v2') || '').split(',').filter(Boolean).map(Number),
-    }),
-    [params]
-  );
-
-  // Al escribir, el catálogo se va filtrando solo (espera un momento entre letras).
-  useEffect(() => {
-    const limpio = texto.trim();
-    if (limpio === (params.get('q') || '')) return undefined;
-    const t = setTimeout(() => {
-      const nuevos = new URLSearchParams(params);
-      if (limpio) nuevos.set('q', limpio);
-      else nuevos.delete('q');
-      setParams(nuevos, { replace: true });
-    }, 250);
-    return () => clearTimeout(t);
-  }, [texto]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    if (!info) return;
-    api(`/c/${slug}/tienda/productos`, { query: filtros }).then(setDatos).catch(() => {});
-  }, [info, slug, filtros]);
-
-  const alternar = (clave, id) => {
-    const nuevos = new URLSearchParams(params);
-    const lista = filtros[clave].includes(id) ? filtros[clave].filter((x) => x !== id) : [...filtros[clave], id];
-    if (lista.length) nuevos.set(clave, lista.join(','));
-    else nuevos.delete(clave);
-    setParams(nuevos, { replace: true });
-  };
-
-  const limpiar = () => {
-    const nuevos = new URLSearchParams(params);
-    ['tipos', 'v1', 'v2'].forEach((k) => nuevos.delete(k));
-    setParams(nuevos, { replace: true });
-  };
-  const [filtrando, setFiltrando] = useState(false);
-  const grupos = info
-    ? [
-        { clave: 'tipos', titulo: 'Tipo de prenda', valores: info.tipos, muestra: false },
-        ...info.atributos.map((a) => ({ clave: `v${a.numero}`, titulo: a.nombre, valores: a.valores, muestra: a.numero === 2 })),
-      ]
-    : [];
-  const activos = grupos.flatMap((g) => g.valores.filter((v) => filtros[g.clave].includes(v.id)).map((v) => ({ clave: g.clave, id: v.id, nombre: v.nombre, muestra: g.muestra ? v.colorHex : null })));
-  const cuentaFiltros = activos.length;
+  const [params] = useSearchParams();
+  const enCatalogo = PARAMS_CATALOGO.some((k) => params.get(k));
 
   if (error)
     return (
@@ -175,94 +110,218 @@ export function Tienda() {
   const c = info.comercio;
   return (
     <div className="tienda">
-      <Encabezado comercio={c} slug={slug} />
-      <main className="contenido" style={{ paddingTop: 14, paddingBottom: 40 }}>
-        <Portada comercio={c} />
-        <div className="buscar-fila">
-          <form
-            className="buscador"
-            role="search"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const nuevos = new URLSearchParams(params);
-              if (texto.trim()) nuevos.set('q', texto.trim());
-              else nuevos.delete('q');
-              setParams(nuevos, { replace: true });
-            }}
-          >
-            <IconoBuscar />
-            <input className="input" type="search" placeholder="Buscar" aria-label="Buscar en el catálogo" value={texto} onChange={(e) => setTexto(e.target.value)} enterKeyHint="search" />
-            {texto && (
-              <button type="button" className="icono-btn" aria-label="Borrar búsqueda" onClick={() => setTexto('')}>
-                <IconoCerrar />
-              </button>
-            )}
-          </form>
-          <button type="button" className="btn btn--filtrar" onClick={() => setFiltrando(true)} aria-label="Filtrar productos">
-            <IconoFiltro />
-            <span>Filtrar</span>
-            {cuentaFiltros > 0 && <span className="btn--filtrar__cuenta num">{cuentaFiltros}</span>}
-          </button>
-        </div>
-        {activos.length > 0 && (
-          <div className="chips chips--fila filtros-activos">
-            {activos.map((f) => (
-              <button type="button" key={f.clave + f.id} className="filtro-activo" onClick={() => alternar(f.clave, f.id)} aria-label={`Quitar filtro ${f.nombre}`}>
-                {f.muestra && <span className="muestra" style={{ background: f.muestra }} />}
-                {f.nombre} <span aria-hidden="true">×</span>
-              </button>
-            ))}
-            <button type="button" className="filtro-limpiar" onClick={limpiar}>Quitar todos</button>
-          </div>
-        )}
-        <p className="tenue" style={{ margin: '14px 0 10px' }}>
-          {datos ? `${datos.total} ${datos.total === 1 ? 'producto' : 'productos'}` : ' '}
-        </p>
-        <div className="grilla-productos">
-          {datos?.resultados.map((m) => (
-            <Link key={m.numero} className="producto" to={`/p/${m.codigo}`}>
-              <div className="producto__foto">{m.foto && <img src={m.foto} alt="" loading="lazy" />}</div>
-              <div className="producto__cuerpo">
-                <span className="producto__nombre">{m.nombre}</span>
-                <span className="producto__precio num">{plata(m.precio)}</span>
-              </div>
-            </Link>
-          ))}
-        </div>
-        {datos && datos.total === 0 && <EstadoVacio icono={<IconoBuscar />} titulo="No encontramos nada">Probá con otra palabra o quitá algún filtro.</EstadoVacio>}
-        <PieTienda comercio={c} />
-      </main>
-      {filtrando && (
-        <Hoja titulo="Filtrar" onCerrar={() => setFiltrando(false)}>
-          {grupos.map((g) => (
-            <section key={g.clave} className="filtro-grupo">
-              <h3 className="filtro-grupo__titulo">{g.titulo}</h3>
-              <div className="chips">
-                {g.valores.map((v) => {
-                  const activo = filtros[g.clave].includes(v.id);
-                  const cuenta = datos?.conteos?.[g.clave]?.[v.id] || 0;
-                  if (!activo && cuenta === 0) return null;
-                  return (
-                    <Chip key={v.id} activo={activo} onClick={() => alternar(g.clave, v.id)} muestra={g.muestra ? v.colorHex : undefined}>
-                      {v.nombre}
-                    </Chip>
-                  );
-                })}
-              </div>
-            </section>
-          ))}
-          <div className="filtro-pie">
-            <button type="button" className="btn" onClick={limpiar} disabled={!cuentaFiltros}>Quitar todos</button>
-            <button type="button" className="btn btn--primario" onClick={() => setFiltrando(false)}>Ver {datos ? datos.total : ''} {datos?.total === 1 ? 'producto' : 'productos'}</button>
-          </div>
-        </Hoja>
-      )}
+      <Encabezado comercio={c} slug={slug} sobreFoto={!enCatalogo} />
+      {enCatalogo ? <Catalogo key={`${params.get('genero')}|${params.get('seccion')}`} slug={slug} info={info} /> : <Inicio slug={slug} info={info} />}
+      <PieTienda comercio={c} />
       {c.whatsapp && (
         <a className="whatsapp-flotante" href={linkWhatsapp(c.whatsapp, '¡Hola! Quería hacer una consulta.')} target="_blank" rel="noreferrer" aria-label="Escribir por WhatsApp">
           <IconoWhatsapp />
         </a>
       )}
     </div>
+  );
+}
+
+/** Fila de productos que se desliza, con su título y "Ver todo". */
+function Riel({ titulo, a, productos }) {
+  if (!productos.length) return null;
+  return (
+    <section className="z-riel">
+      <div className="z-riel__cabeza">
+        <h2>{titulo}</h2>
+        <Link to={a} onClick={() => window.scrollTo(0, 0)}>Ver todo</Link>
+      </div>
+      <div className="z-riel__pista">
+        {productos.map((m, i) => <Tarjeta key={m.numero} m={m} i={i} />)}
+      </div>
+    </section>
+  );
+}
+
+/** Portada: carrusel, lo nuevo, las oportunidades (si hay) y las dos entradas Mujer / Hombre. */
+function Inicio({ slug, info }) {
+  const [d, setD] = useState(null);
+  useEffect(() => {
+    const traer = (query) => api(`/c/${slug}/tienda/productos`, { query }).then((r) => r.resultados).catch(() => []);
+    Promise.all([traer({ limite: 40 }), traer({ novedades: '1', limite: 12 }), traer({ ofertas: '1', limite: 12 }), traer({ genero: 'mujer', limite: 12 }), traer({ genero: 'hombre', limite: 12 })])
+      .then(([todos, nuevos, ofertas, mujer, hombre]) => setD({ todos, nuevos, ofertas, mujer, hombre }));
+  }, [slug]);
+
+  // Primero lo nuevo; sin fotos repetidas.
+  const portada = useMemo(() => {
+    if (!d) return [];
+    const vistas = new Set();
+    return [...d.nuevos, ...d.todos].filter((m) => m.foto && !vistas.has(m.foto) && vistas.add(m.foto)).slice(0, 9);
+  }, [d]);
+
+  if (!d) return <div className="z-hero z-hero--cargando" />;
+  const usadas = new Set();
+  const puertas = GENEROS.map(([valor, nombre]) => {
+    const m = d[valor].find((x) => x.foto && !usadas.has(x.foto)) || d[valor].find((x) => x.foto);
+    if (m) usadas.add(m.foto);
+    return { valor, nombre, foto: m?.foto, hay: d[valor].length > 0 };
+  }).filter((p) => p.hay);
+
+  return (
+    <main>
+      {portada.length > 0 ? <CarruselPortada fotos={portada} /> : <div className="z-hero z-hero--vacia"><div className="z-hero__marca">Rosa Negra</div></div>}
+      <Riel titulo="Novedades" a="/?seccion=novedades" productos={d.nuevos} />
+      {puertas.length > 0 && (
+        <section className="z-puertas">
+          {puertas.map((p) => (
+            <Link key={p.valor} to={`/?genero=${p.valor}`} onClick={() => window.scrollTo(0, 0)} className="z-puerta">
+              {p.foto && <img src={p.foto} alt="" loading="lazy" />}
+              <span>{p.nombre}</span>
+            </Link>
+          ))}
+        </section>
+      )}
+      <Riel titulo="Oportunidades" a="/?seccion=oportunidades" productos={d.ofertas} />
+      <div className="z-todo">
+        <Link className="z-boton" to="/?ver=todo" onClick={() => window.scrollTo(0, 0)}>Ver toda la colección</Link>
+      </div>
+    </main>
+  );
+}
+
+const ORDENES = [['', 'Novedad'], ['precio_asc', 'Precio ascendente'], ['precio_desc', 'Precio descendente']];
+
+function Catalogo({ slug, info }) {
+  const [params, setParams] = useSearchParams();
+  const [datos, setDatos] = useState(null);
+  const [texto, setTexto] = useState(params.get('q') || '');
+  const [vista, setVista] = useState(2);
+  const [filtrando, setFiltrando] = useState(false);
+  const buscador = useRef(null);
+  const genero = params.get('genero');
+  const seccion = params.get('seccion');
+  const orden = params.get('orden') || '';
+  const filtros = useMemo(
+    () => ({
+      q: params.get('q') || '',
+      tipos: (params.get('tipos') || '').split(',').filter(Boolean).map(Number),
+      v1: (params.get('v1') || '').split(',').filter(Boolean).map(Number),
+      v2: (params.get('v2') || '').split(',').filter(Boolean).map(Number),
+    }),
+    [params]
+  );
+
+  useEffect(() => {
+    if (params.get('buscar')) buscador.current?.focus();
+  }, [params]);
+
+  /** Cambia parámetros de la dirección sin perder los demás. */
+  const poner = (cambios) => {
+    const nuevos = new URLSearchParams(params);
+    nuevos.delete('buscar');
+    nuevos.set('ver', 'todo');
+    for (const [k, v] of Object.entries(cambios)) {
+      if (v) nuevos.set(k, v);
+      else nuevos.delete(k);
+    }
+    setParams(nuevos, { replace: true });
+  };
+
+  // Al escribir, el catálogo se va filtrando solo (espera un momento entre letras).
+  useEffect(() => {
+    const limpio = texto.trim();
+    if (limpio === (params.get('q') || '')) return undefined;
+    const t = setTimeout(() => poner({ q: limpio }), 250);
+    return () => clearTimeout(t);
+  }, [texto]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    let vigente = true;
+    const query = { ...filtros, genero, orden, novedades: seccion === 'novedades' ? '1' : undefined, ofertas: seccion === 'oportunidades' ? '1' : undefined, limite: 120 };
+    api(`/c/${slug}/tienda/productos`, { query }).then((r) => vigente && setDatos(r)).catch(() => {});
+    return () => { vigente = false; };
+  }, [slug, filtros, genero, seccion, orden]);
+
+  const alternar = (clave, id) => {
+    const lista = filtros[clave].includes(id) ? filtros[clave].filter((x) => x !== id) : [...filtros[clave], id];
+    poner({ [clave]: lista.join(',') });
+  };
+  const limpiar = () => poner({ v1: '', v2: '', orden: '' });
+
+  const grupos = info.atributos.map((a) => ({ clave: `v${a.numero}`, titulo: a.nombre, valores: a.valores, muestra: a.numero === 2 }));
+  const cuentaFiltros = filtros.v1.length + filtros.v2.length + (orden ? 1 : 0);
+  const categorias = info.tipos.filter((t) => filtros.tipos.includes(t.id) || datos?.conteos?.tipos?.[t.id]);
+  const nombreGenero = GENEROS.find(([v]) => v === genero)?.[1];
+  const titulo = [nombreGenero, { novedades: 'Novedades', oportunidades: 'Oportunidades' }[seccion]].filter(Boolean).join(' · ') || 'Colección';
+
+  return (
+    <main className="z-catalogo">
+      <h1 className="z-titulo">{titulo}</h1>
+      <nav className="z-categorias" aria-label="Categorías">
+        <button type="button" aria-pressed={filtros.tipos.length === 0} onClick={() => poner({ tipos: '' })}>Ver todo</button>
+        {categorias.map((t) => (
+          <button type="button" key={t.id} aria-pressed={filtros.tipos.includes(t.id)} onClick={() => poner({ tipos: filtros.tipos.length === 1 && filtros.tipos[0] === t.id ? '' : String(t.id) })}>
+            {plural(t.nombre)}
+          </button>
+        ))}
+      </nav>
+
+      <div className="z-herramientas">
+        <form className="z-campo" role="search" onSubmit={(e) => { e.preventDefault(); poner({ q: texto.trim() }); buscador.current?.blur(); }}>
+          <input ref={buscador} type="search" placeholder="Buscar" aria-label="Buscar en el catálogo" value={texto} onChange={(e) => setTexto(e.target.value)} enterKeyHint="search" />
+        </form>
+        <button type="button" className="z-texto" onClick={() => setFiltrando(true)}>
+          Filtros{cuentaFiltros > 0 && ` (${cuentaFiltros})`}
+        </button>
+        <div className="z-vista" role="group" aria-label="Vista">
+          <span aria-hidden="true">Vista</span>
+          {[1, 2, 3].map((v) => (
+            <button type="button" key={v} aria-pressed={vista === v} onClick={() => setVista(v)}>{v}</button>
+          ))}
+        </div>
+      </div>
+
+      <p className="z-cuenta" role="status">{datos ? `${datos.total} ${datos.total === 1 ? 'producto' : 'productos'}` : ' '}</p>
+      <div className={`z-grilla z-grilla--${vista}`}>
+        {datos?.resultados.map((m, i) => <Tarjeta key={m.numero} m={m} i={i} />)}
+      </div>
+      {datos && datos.total === 0 && (
+        <div className="z-vacio">
+          <h2>{seccion === 'novedades' && !filtros.q ? 'Todavía no hay novedades' : seccion === 'oportunidades' && !filtros.q ? 'Hoy no hay oportunidades' : 'No encontramos nada'}</h2>
+          <Link className="z-boton" to={genero ? `/?genero=${genero}` : '/?ver=todo'}>Ver la colección</Link>
+        </div>
+      )}
+
+      {filtrando && (
+        <PanelLateral lado="der" titulo="Filtros" onCerrar={() => setFiltrando(false)} className="z-filtros">
+          <div className="z-filtros__cuerpo">
+            <section>
+              <h3><span aria-hidden="true">|01|</span> Ordenar por</h3>
+              <div className="z-opciones">
+                {ORDENES.map(([valor, nombre]) => (
+                  <Chip key={nombre} activo={orden === valor} onClick={() => poner({ orden: valor })}>{nombre}</Chip>
+                ))}
+              </div>
+            </section>
+            {grupos.map((g, k) => (
+              <section key={g.clave}>
+                <h3><span aria-hidden="true">|0{k + 2}|</span> {g.titulo}</h3>
+                <div className="z-opciones">
+                  {g.valores.map((v) => {
+                    const activo = filtros[g.clave].includes(v.id);
+                    if (!activo && !datos?.conteos?.[g.clave]?.[v.id]) return null;
+                    return (
+                      <Chip key={v.id} activo={activo} onClick={() => alternar(g.clave, v.id)} muestra={g.muestra ? v.colorHex : undefined}>
+                        {v.nombre}
+                      </Chip>
+                    );
+                  })}
+                </div>
+              </section>
+            ))}
+          </div>
+          <div className="z-filtros__pie">
+            <button type="button" className="z-boton" onClick={limpiar} disabled={!cuentaFiltros}>Quitar</button>
+            <button type="button" className="z-boton z-boton--lleno" onClick={() => setFiltrando(false)}>Ver resultados{datos ? ` (${datos.total})` : ''}</button>
+          </div>
+        </PanelLateral>
+      )}
+    </main>
   );
 }
 
@@ -274,74 +333,17 @@ export function IconoWhatsapp() {
   );
 }
 
-function IconoInstagram() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="3.5" y="3.5" width="17" height="17" rx="5" />
-      <circle cx="12" cy="12" r="4" />
-      <circle cx="17.2" cy="6.8" r=".6" fill="currentColor" />
-    </svg>
-  );
-}
-function IconoUbicacion() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z" />
-      <circle cx="12" cy="9.5" r="2.5" />
-    </svg>
-  );
-}
-function IconoFiltro() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
-      <circle cx="16" cy="7" r="2" />
-      <circle cx="8" cy="17" r="2" />
-    </svg>
-  );
-}
-
-/** Una línea con el horario y accesos rápidos (WhatsApp, Instagram, ubicación): sin ocupar media pantalla. */
-function Portada({ comercio }) {
-  return (
-    <div className="portada-linea">
-      <p className="portada-linea__texto">{comercio.horario || comercio.presentacion || ' '}</p>
-      <div className="portada-linea__accesos">
-        {comercio.whatsapp && (
-          <a className="acceso" href={linkWhatsapp(comercio.whatsapp, '¡Hola! Quería hacer una consulta.')} target="_blank" rel="noreferrer" aria-label="Escribinos por WhatsApp" title="WhatsApp">
-            <IconoWhatsapp />
-          </a>
-        )}
-        {comercio.instagram && (
-          <a className="acceso" href={`https://instagram.com/${comercio.instagram}`} target="_blank" rel="noreferrer" aria-label={`Instagram @${comercio.instagram}`} title={`@${comercio.instagram}`}>
-            <IconoInstagram />
-          </a>
-        )}
-        {comercio.direccion && (
-          <a className="acceso" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(comercio.direccion)}`} target="_blank" rel="noreferrer" aria-label="Cómo llegar" title="Cómo llegar">
-            <IconoUbicacion />
-          </a>
-        )}
-      </div>
-    </div>
-  );
-}
-
 export function PieTienda({ comercio }) {
   if (!comercio.direccion && !comercio.horario && !comercio.whatsapp) return <PieMarca />;
   return (
     <>
-    <footer className="seccion tarjeta" style={{ marginTop: 28 }}>
-      <strong>{comercio.nombre}</strong>
-      {comercio.direccion && <div className="tenue">{comercio.direccion}</div>}
-      {comercio.horario && <div className="tenue">{comercio.horario}</div>}
-      {comercio.whatsapp && (
-        <a href={linkWhatsapp(comercio.whatsapp, '¡Hola!')} target="_blank" rel="noreferrer" className="tenue">
-          WhatsApp {comercio.whatsapp}
-        </a>
-      )}
-    </footer>
-    <PieMarca />
+      <footer className="z-pie">
+        {comercio.horario && <span>{comercio.horario}</span>}
+        {comercio.direccion && <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(comercio.direccion)}`} target="_blank" rel="noreferrer">{comercio.direccion}</a>}
+        {comercio.whatsapp && <a href={linkWhatsapp(comercio.whatsapp, '¡Hola!')} target="_blank" rel="noreferrer">WhatsApp {comercio.whatsapp}</a>}
+        {comercio.instagram && <a href={`https://instagram.com/${comercio.instagram}`} target="_blank" rel="noreferrer">Instagram @{comercio.instagram}</a>}
+      </footer>
+      <PieMarca />
     </>
   );
 }

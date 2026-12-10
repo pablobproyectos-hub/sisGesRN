@@ -4,6 +4,7 @@ const { conComercio } = require('../utils/scopeComercio');
 const { normalizarCodigo } = require('../utils/codigos');
 const { sinAcentos, contienePalabras } = require('../utils/texto');
 const { listaIds } = require('../utils/ids');
+const { ofertaDe, precioVigente, esNuevo } = require('../utils/precios');
 const almacenamiento = require('./almacenamiento');
 
 /**
@@ -28,7 +29,7 @@ const almacenamiento = require('./almacenamiento');
 async function cargarDatos(comercioId, nombreOpcion = new Map()) {
   const [modelos, variantes, opcionesModelo, fotos] = await Promise.all([
     sequelize.query(
-      `SELECT m.id, m.numero, m.nombre, m."tipoId", m.precio, m.ubicacion, t.nombre AS "tipoNombre"
+      `SELECT m.id, m.numero, m.nombre, m."tipoId", m.precio, m."precioOferta", m.genero, m."createdAt", m.ubicacion, t.nombre AS "tipoNombre"
          FROM modelos m JOIN tipos_producto t ON t.id = m."tipoId"
         WHERE m."comercioId" = :comercioId AND m.activo = true`,
       { replacements: { comercioId }, type: QueryTypes.SELECT }
@@ -53,7 +54,7 @@ async function cargarDatos(comercioId, nombreOpcion = new Map()) {
   const porModelo = new Map(
     modelos.map((m) => [
       m.id,
-      { ...m, precio: Number(m.precio), variantes: [], opciones: new Set(), foto: null, texto: sinAcentos(`${m.nombre} ${m.tipoNombre} ${m.ubicacion || ''}`) },
+      { ...m, precio: Number(m.precio), precioOferta: ofertaDe(m), nuevo: esNuevo(m.createdAt), variantes: [], opciones: new Set(), foto: null, texto: sinAcentos(`${m.nombre} ${m.tipoNombre} ${m.ubicacion || ''}`) },
     ])
   );
   for (const v of variantes) porModelo.get(v.modeloId)?.variantes.push(v);
@@ -80,6 +81,9 @@ function leerFiltros(query) {
     precioMin: query.precioMin !== undefined && query.precioMin !== '' ? Number(query.precioMin) : null,
     precioMax: query.precioMax !== undefined && query.precioMax !== '' ? Number(query.precioMax) : null,
     conStock: query.conStock !== '0' && query.conStock !== 'false',
+    genero: ['mujer', 'hombre'].includes(query.genero) ? query.genero : null,
+    novedades: query.novedades === '1',
+    ofertas: query.ofertas === '1',
   };
 }
 
@@ -138,8 +142,14 @@ function buscar(modelos, filtros, grupoOpcion) {
     return candidatas.some((v) => varianteSirve(v, v1, v2));
   };
 
-  // Base: lo que pasa texto y precio (no tiene cantidades por opción).
-  const base = modelos.filter((m) => pasaTexto(m) && pasaPrecio(m));
+  // Sección de la tienda: las prendas unisex aparecen en mujer y en hombre.
+  const pasaSeccion = (m) =>
+    (!filtros.genero || m.genero === filtros.genero || m.genero === 'unisex') &&
+    (!filtros.novedades || m.nuevo) &&
+    (!filtros.ofertas || m.precioOferta !== null);
+
+  // Base: lo que pasa texto, precio y sección (no tiene cantidades por opción).
+  const base = modelos.filter((m) => pasaSeccion(m) && pasaTexto(m) && pasaPrecio(m));
 
   const resultados = base.filter(
     (m) => pasaTipo(m, filtros.tipos) && pasaOpciones(m) && pasaVariantes(m, filtros.v1, filtros.v2)
@@ -196,7 +206,8 @@ async function buscarModelos(comercioId, query) {
   const grupoOpcion = new Map(opciones.map((o) => [o.id, { caracteristicaId: o.caracteristicaId, multiple: multiple.get(o.caracteristicaId) }]));
 
   const { resultados, conteos, texto } = buscar(modelos, filtros, grupoOpcion);
-  resultados.sort((a, b) => b.numero - a.numero);
+  const orden = { precio_asc: 1, precio_desc: -1 }[query.orden];
+  resultados.sort((a, b) => (orden ? orden * (precioVigente(a) - precioVigente(b)) : 0) || b.numero - a.numero);
 
   const limite = Math.min(Number(query.limite) || 60, 200);
   return {
@@ -214,6 +225,10 @@ async function buscarModelos(comercioId, query) {
         nombre: m.nombre,
         tipo: m.tipoNombre,
         precio: m.precio,
+        precioOferta: m.precioOferta,
+        precioVenta: precioVigente(m),
+        genero: m.genero,
+        nuevo: m.nuevo,
         ubicacion: m.ubicacion,
         foto: m.foto,
         stockTotal: m.variantes.reduce((s, v) => s + v.stock, 0),
@@ -232,7 +247,7 @@ async function porCodigo(comercioId, texto) {
   const codigo = normalizarCodigo(texto);
   if (!codigo) return [];
   const filas = await sequelize.query(
-    `SELECT v.id, v.codigo, v.stock, v."modeloId", v."valor1Id", v."valor2Id", m.nombre, m.precio, m.numero,
+    `SELECT v.id, v.codigo, v.stock, v."modeloId", v."valor1Id", v."valor2Id", m.nombre, m.precio, m."precioOferta", m.numero,
             (SELECT clave FROM fotos f WHERE f."modeloId" = m.id AND f.tipo = 'foto' ORDER BY orden, id LIMIT 1) AS foto
        FROM variantes v JOIN modelos m ON m.id = v."modeloId"
       WHERE v."comercioId" = :comercioId AND v."codigoBusqueda" = :codigo AND v.activo = true AND m.activo = true`,
@@ -248,10 +263,10 @@ async function porCodigo(comercioId, texto) {
     stock: f.stock,
     modeloId: f.modeloId,
     nombre: f.nombre,
-    precio: Number(f.precio),
+    precio: precioVigente(f),
     detalle: [valores.get(f.valor1Id), valores.get(f.valor2Id)].filter(Boolean).join(' · '),
     foto: f.foto ? almacenamiento.url(f.foto) : null,
   }));
 }
 
-module.exports = { buscarModelos, porCodigo, buscar, leerFiltros, interpretarTexto };
+module.exports = { cargarDatos, buscarModelos, porCodigo, buscar, leerFiltros, interpretarTexto };
